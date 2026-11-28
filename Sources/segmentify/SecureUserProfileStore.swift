@@ -64,7 +64,7 @@ final class SecureUserProfileStore {
     private let storage: KeychainStorage
     private let service: String
 
-    init(storage: KeychainStorage? = nil, service: String = "com.segmentify.sdk.userprofile") {
+    init(storage: KeychainStorage? = nil, service: String = "com.segmentify.sdk.userprofile", keychainTimeout: TimeInterval = 3) {
         self.service = service
         self.storage = storage ?? SystemKeychainStorage(service: service)
     }
