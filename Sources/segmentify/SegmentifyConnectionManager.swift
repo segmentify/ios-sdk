@@ -26,40 +26,53 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         sessionDelegate = SegmentifyUrlSessionDelegate()
     }
     
-    private static var cachedTestingURLSession: URLSession?
+    /// The one session every SDK request goes through (SFY-28781). A session
+    /// holds its delegate until it is invalidated, so a session per request
+    /// leaked one each time and reused no connection.
+    private static var session: URLSession?
+    private static let sessionLock = NSLock()
 
     static var urlSession: URLSession {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        if let session {
+            return session
+        }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 30
         configuration.httpMaximumConnectionsPerHost = 3
         if let testing_protocolClasses {
             configuration.protocolClasses = testing_protocolClasses
-            if let cachedTestingURLSession {
-                return cachedTestingURLSession
-            }
-            let session = URLSession(
-                configuration: configuration,
-                delegate: SegmentifyUrlSessionDelegate(),
-                delegateQueue: nil
-            )
-            cachedTestingURLSession = session
-            return session
         }
-
-        return URLSession(
+        let created = URLSession(
             configuration: configuration,
             delegate: SegmentifyUrlSessionDelegate(),
             delegateQueue: nil
         )
+        session = created
+        return created
     }
 
-    static var testing_protocolClasses: [AnyClass]?
+    /// Tests: protocol classes for the session; setting them starts a new one.
+    static var testing_protocolClasses: [AnyClass]? {
+        didSet {
+            replaceSession()
+        }
+    }
 
     static func resetTestingURLSession() {
-        cachedTestingURLSession?.invalidateAndCancel()
-        cachedTestingURLSession = nil
         testing_protocolClasses = nil
+    }
+
+    /// Only tests change the protocol classes: requests still running on the
+    /// old session are cancelled, so they cannot reach the next test's mock.
+    private static func replaceSession() {
+        sessionLock.lock()
+        let old = session
+        session = nil
+        sessionLock.unlock()
+        old?.invalidateAndCancel()
     }
     
     func request(urlString: String) {
