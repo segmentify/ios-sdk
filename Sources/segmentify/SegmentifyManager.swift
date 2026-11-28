@@ -1008,12 +1008,6 @@ public class SegmentifyManager : NSObject {
 
     open func sendNotification(segmentifyObject : NotificationModel) {
         
-        if (segmentifyObject.userId == nil) {
-            self.getUserIdAndSessionIdRequest( success: { () -> Void in
-                segmentifyObject.userId = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
-            })
-        }
-        
         if(segmentifyObject.type == NotificationType.PERMISSION_INFO){
             
             let deviceToken = segmentifyObject.deviceToken
@@ -1028,6 +1022,29 @@ public class SegmentifyManager : NSObject {
             return
         }
         
+        guard pushRequest(path: "/native/subscription/push") != nil else {
+            return
+        }
+
+        // On first launch there is no user id yet: the subscription waits for the
+        // key request so that it carries one (SFY-28780). If no id can be
+        // obtained it is sent without one, as before.
+        if segmentifyObject.userId == nil {
+            if let stored = UserDefaults.standard.string(forKey: "SEGMENTIFY_USER_ID") {
+                segmentifyObject.userId = stored
+            } else {
+                let sendWithStoredUserId = {
+                    segmentifyObject.userId = UserDefaults.standard.string(forKey: "SEGMENTIFY_USER_ID")
+                    self.postSubscription(segmentifyObject)
+                }
+                getUserIdAndSessionIdRequest(success: sendWithStoredUserId, failure: sendWithStoredUserId)
+                return
+            }
+        }
+        postSubscription(segmentifyObject)
+    }
+
+    private func postSubscription(_ segmentifyObject: NotificationModel) {
         guard var request = pushRequest(path: "/native/subscription/push") else {
             return
         }
