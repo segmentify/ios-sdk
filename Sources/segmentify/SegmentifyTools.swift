@@ -47,7 +47,7 @@ class SegmentifyTools:NSObject {
             do {
                 return try JSONSerialization.jsonObject(with: data, options: JSONSerialization.ReadingOptions.allowFragments) as? [String: AnyObject]
             } catch {
-                print(error.localizedDescription)
+                SegmentifyLog.log(error.localizedDescription)
             }
         }
         return nil
@@ -58,7 +58,7 @@ class SegmentifyTools:NSObject {
             let data = try JSONSerialization.data(withJSONObject: dictionary, options: [])
             return String(data: data, encoding: .utf8)
         } catch {
-            print(error.localizedDescription)
+            SegmentifyLog.log(error.localizedDescription)
         }
         return nil
     }
@@ -69,7 +69,7 @@ class SegmentifyTools:NSObject {
                 let json = try JSONSerialization.jsonObject(with: data, options: .mutableContainers) as? [[String:AnyObject]]
                 return json
             } catch {
-                print("Something went wrong")
+                SegmentifyLog.log("Something went wrong")
             }
         }
         return nil

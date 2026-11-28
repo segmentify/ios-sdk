@@ -156,9 +156,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
     }
 
     private func log(_ message: @autoclosure () -> String) {
-        if SegmentifyManager.logStatus {
-            print(message())
-        }
+        SegmentifyLog.log(message())
     }
 }
 
