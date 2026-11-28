@@ -28,21 +28,36 @@ enum SegmentifyIdentity {
 
     /// Moves values an older version left in UserDefaults to the Keychain and
     /// removes them from UserDefaults. A value already in the Keychain wins.
+    ///
+    /// A value leaves UserDefaults only once the Keychain holds one: before the
+    /// first unlock after a reboot the Keychain refuses writes, and an app can
+    /// be launched in the background then. The next call finishes the move.
     static func migrateIfNeeded(defaults: UserDefaults = .standard) {
         for (legacyKey, account) in [(legacyEmailKey, emailAccount), (legacyUsernameKey, usernameAccount)] {
             guard let legacy = defaults.object(forKey: legacyKey) else {
                 continue
             }
-            if storage.data(for: account) == nil, let data = (legacy as? String).flatMap(nonEmptyData) {
+            guard let data = (legacy as? String).flatMap(nonEmptyData) else {
+                defaults.removeObject(forKey: legacyKey)
+                continue
+            }
+            if storage.data(for: account) == nil {
                 storage.set(data, for: account)
             }
-            defaults.removeObject(forKey: legacyKey)
+            if storage.data(for: account) != nil {
+                defaults.removeObject(forKey: legacyKey)
+            }
         }
     }
 
-    private static func value(of account: String, legacyKey: String) -> String? {
-        migrateIfNeeded()
-        return storage.data(for: account).flatMap { String(data: $0, encoding: .utf8) }
+    /// The stored value, or the one an older version left in UserDefaults
+    /// while the Keychain cannot take it yet.
+    private static func value(of account: String, legacyKey: String, defaults: UserDefaults = .standard) -> String? {
+        migrateIfNeeded(defaults: defaults)
+        if let data = storage.data(for: account) {
+            return String(data: data, encoding: .utf8)
+        }
+        return defaults.string(forKey: legacyKey).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     private static func nonEmptyData(_ value: String) -> Data? {
