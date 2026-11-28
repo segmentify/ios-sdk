@@ -56,30 +56,51 @@ final class SystemKeychainStorage: KeychainStorage {
 }
 
 final class SecureUserProfileStore {
-    static let queue = DispatchQueue(label: "com.segmentify.sdk.userprofile.store")
 
     private static let encryptionKeyAccount = "encryption-key"
     private static let snapshotAccount = "profile-snapshot"
 
     private let storage: KeychainStorage
     private let service: String
+    /// Keeps one store's reads and writes in order. One queue per store: a
+    /// Keychain call that does not return holds up only its own store
+    /// (SFY-28909).
+    private let queue: DispatchQueue
+    /// How long a caller waits for the Keychain before it gets an answer anyway.
+    private let keychainTimeout: TimeInterval
 
     init(storage: KeychainStorage? = nil, service: String = "com.segmentify.sdk.userprofile", keychainTimeout: TimeInterval = 3) {
         self.service = service
         self.storage = storage ?? SystemKeychainStorage(service: service)
+        self.queue = DispatchQueue(label: "com.segmentify.sdk.userprofile.store.\(service)")
+        self.keychainTimeout = keychainTimeout
     }
 
+    /// Answers whether the profile changed since the last identify that was
+    /// sent. When the Keychain does not answer within `keychainTimeout` the
+    /// answer is true: sending an identify twice is better than never.
     func shouldSendIdentify(_ params: [String: Any], completion: @escaping (Bool) -> Void) {
-        Self.queue.async {
-            let shouldSend = self.shouldSendIdentifySync(params)
-            completion(shouldSend)
+        let answer = OnceCompletion(completion)
+        queue.async {
+            answer.call(self.shouldSendIdentifySync(params))
+        }
+        // Not on `queue`: that is the queue that may be stuck.
+        DispatchQueue.global().asyncAfter(deadline: .now() + keychainTimeout) {
+            answer.call(true)
         }
     }
 
+    /// Stores the snapshot. The completion is called when it is stored, or
+    /// after `keychainTimeout` if the Keychain does not answer; the write then
+    /// still happens when the Keychain answers.
     func saveSnapshot(_ params: [String: Any], completion: (() -> Void)? = nil) {
-        Self.queue.async {
+        let done = OnceCompletion<Void> { _ in completion?() }
+        queue.async {
             self.saveSnapshotSync(params)
-            completion?()
+            done.call(())
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + keychainTimeout) {
+            done.call(())
         }
     }
 
@@ -187,4 +208,22 @@ private func normalizeForCanonicalJSON(_ value: Any) -> Any {
     }
 
     return value
+}
+
+/// Calls a completion at most once, from whichever of several paths answers first.
+private final class OnceCompletion<Value> {
+    private let lock = NSLock()
+    private var completion: ((Value) -> Void)?
+
+    init(_ completion: @escaping (Value) -> Void) {
+        self.completion = completion
+    }
+
+    func call(_ value: Value) {
+        lock.lock()
+        let pending = completion
+        completion = nil
+        lock.unlock()
+        pending?(value)
+    }
 }
