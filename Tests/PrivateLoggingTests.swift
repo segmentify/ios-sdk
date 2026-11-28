@@ -130,6 +130,34 @@ final class PrivateLoggingTests: XCTestCase {
         XCTAssertEqual(SegmentifyIdentity.username, "old-name")
     }
 
+    /// The Keychain before the first unlock after a reboot: reads find nothing
+    /// and writes are dropped. An app can be launched in the background then.
+    private final class LockedKeychain: KeychainStorage {
+        func data(for key: String) -> Data? { nil }
+        func set(_ data: Data?, for key: String) {}
+        func delete(key: String) {}
+    }
+
+    func testValuesFromAnOlderVersionAreNotLostWhileTheKeychainIsLocked() {
+        UserDefaults.standard.set("old@example.com", forKey: SegmentifyIdentity.legacyEmailKey)
+        UserDefaults.standard.set("old-name", forKey: SegmentifyIdentity.legacyUsernameKey)
+        SegmentifyIdentity.storage = LockedKeychain()
+
+        SegmentifyIdentity.migrateIfNeeded()
+
+        XCTAssertEqual(UserDefaults.standard.string(forKey: SegmentifyIdentity.legacyEmailKey), "old@example.com", "removed before the Keychain held it")
+        XCTAssertEqual(SegmentifyIdentity.email, "old@example.com", "a push sent now would lose the e-mail")
+        XCTAssertEqual(SegmentifyIdentity.username, "old-name")
+
+        SegmentifyIdentity.storage = keychain
+        SegmentifyIdentity.migrateIfNeeded()
+
+        XCTAssertNil(UserDefaults.standard.object(forKey: SegmentifyIdentity.legacyEmailKey))
+        XCTAssertNil(UserDefaults.standard.object(forKey: SegmentifyIdentity.legacyUsernameKey))
+        XCTAssertEqual(SegmentifyIdentity.email, "old@example.com")
+        XCTAssertEqual(SegmentifyIdentity.username, "old-name")
+    }
+
     func testPushSubscriptionStillCarriesTheEmailAndUsername() throws {
         let user = UserModel()
         user.email = "user@example.com"
