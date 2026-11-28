@@ -126,8 +126,9 @@ public class SegmentifyManager : NSObject {
     static let maxWaitingEvents = 50
     private var eventRequest = SegmentifyRegisterRequest()
     private static let setup = ConfigModel()
-    // log status variable. Default: true
-    static var logStatus: Bool = true
+    /// Whether the SDK writes log lines when the app has not called logStatus(isVisible:).
+    static let defaultLogStatus = true
+    static var logStatus: Bool = defaultLogStatus
     static var _sessionKeepSecond: Int = 86400
     /// Waits between attempts to fetch the user id and session id.
     static let defaultSessionRetryDelays: [TimeInterval] = [1, 3]
