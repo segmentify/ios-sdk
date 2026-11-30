@@ -74,6 +74,7 @@ enum SegmentifyTestSupport {
         UserDefaults.standard.removeObject(forKey: "UserSentUserId")
         UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_EMAIL")
         UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_USERNAME")
+        SegmentifyIdentity.store(email: nil, username: nil)
     }
 
     static func httpResponse(for request: URLRequest, statusCode: Int = 200) -> HTTPURLResponse {
