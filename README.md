@@ -71,3 +71,15 @@ SegmentifyManager.sharedManager().sendPageView(segmentifyObject: page, callback:
 `SegmentifyError` has a public initialiser, so a test of your app can create one to simulate a failure.
 
 Available for `sendPageView`, `sendProductView`, `sendCustomEvent`, `sendViewBasket`, `sendCustomerInformation`, `sendPaymentInformation`, `sendPurchase`, `sendSearchPageView` and `sendFacetedSearchPageView`, each with a `segmentifyObject`. The existing methods are unchanged.
+
+## Logging
+
+The SDK writes no log lines unless you turn logging on. Requests and responses contain your users' e-mail addresses, phone numbers and ids, so turn it on only in debug builds:
+
+```swift
+#if DEBUG
+_ = SegmentifyManager.logStatus(isVisible: true)
+#endif
+```
+
+Before this release logging was on by default. Integration mistakes such as a missing `category` are logged too, so keep logging on while you integrate.
