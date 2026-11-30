@@ -153,6 +153,80 @@ final class PushClickInteractionTests: XCTestCase {
         XCTAssertEqual(json?["instanceId"] as? String, "psh_abc")
     }
 
+    func testPushPayloadReadsUnifonicReferenceIds() {
+        let payload = SegmentifyPushPayload(userInfo: [
+            "instanceId": "psh_abc", "mccCampaignId": "mcc-1", "notificationId": "notif-1", "subscriptionId": "sub-1"
+        ])
+
+        XCTAssertEqual(payload.mccCampaignId, "mcc-1")
+        XCTAssertEqual(payload.notificationId, "notif-1")
+        XCTAssertEqual(payload.subscriptionId, "sub-1")
+    }
+
+    func testPushPayloadTreatsEmptyReferenceIdsAsMissing() {
+        let blank = SegmentifyPushPayload(userInfo: ["instanceId": "psh_abc", "mccCampaignId": "", "notificationId": " ", "subscriptionId": ""])
+        let missing = SegmentifyPushPayload(userInfo: ["instanceId": "psh_abc"])
+
+        for payload in [blank, missing] {
+            XCTAssertNil(payload.mccCampaignId)
+            XCTAssertNil(payload.notificationId)
+            XCTAssertNil(payload.subscriptionId)
+        }
+    }
+
+    func testFromPushCopiesAllReferenceIds() {
+        let model = NotificationModel.fromPush(userInfo: [
+            "instanceId": "psh_abc", "correlationId": "corr-1", "mccCampaignId": "mcc-1",
+            "notificationId": "notif-1", "subscriptionId": "sub-1", "userId": "push-user"
+        ], type: .CLICK)
+
+        XCTAssertEqual(model.correlationId, "corr-1")
+        XCTAssertEqual(model.mccCampaignId, "mcc-1")
+        XCTAssertEqual(model.notificationId, "notif-1")
+        XCTAssertEqual(model.subscriptionId, "sub-1")
+        XCTAssertEqual(model.userId, "push-user")
+    }
+
+    func testFromPushKeepsStoredUserWhenPushHasNoUserId() {
+        UserDefaults.standard.set("stored-user", forKey: "SEGMENTIFY_USER_ID")
+        defer { UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_USER_ID") }
+
+        let model = NotificationModel.fromPush(userInfo: ["instanceId": "psh_abc"], type: .VIEW)
+
+        XCTAssertEqual(model.userId, "stored-user")
+    }
+
+    func testReferenceIdsAreEncodedInInteractionBody() throws {
+        let model = makeClick(instanceId: "psh_abc", interactionId: nil)
+        model.mccCampaignId = "mcc-1"
+        model.notificationId = "notif-1"
+        model.subscriptionId = "sub-1"
+        model.userId = "push-user"
+
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(model)) as? [String: Any]
+
+        XCTAssertEqual(json?["mccCampaignId"] as? String, "mcc-1")
+        XCTAssertEqual(json?["notificationId"] as? String, "notif-1")
+        XCTAssertEqual(json?["subscriptionId"] as? String, "sub-1")
+        XCTAssertEqual(json?["userId"] as? String, "push-user")
+    }
+
+    func testBlankReferenceIdsAreDroppedBeforeSending() {
+        let legacyPosted = expectation(description: "legacy notification interaction posted")
+        MockURLProtocol.requestHandler = stubAllRequests(onLegacyNotification: { legacyPosted.fulfill() })
+        let model = makeClick(instanceId: "psh_abc", interactionId: nil)
+        model.mccCampaignId = ""
+        model.notificationId = " "
+        model.subscriptionId = ""
+
+        manager.sendNotificationInteraction(segmentifyObject: model)
+
+        wait(for: [legacyPosted], timeout: 3)
+        XCTAssertNil(model.mccCampaignId)
+        XCTAssertNil(model.notificationId)
+        XCTAssertNil(model.subscriptionId)
+    }
+
     func testBlankCorrelationIdIsDroppedBeforeSending() {
         let legacyPosted = expectation(description: "legacy notification interaction posted")
         MockURLProtocol.requestHandler = stubAllRequests(onLegacyNotification: { legacyPosted.fulfill() })
