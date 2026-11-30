@@ -41,7 +41,8 @@ public class SegmentifyManager : NSObject {
     static let userSubscribeEventName = "USER_SUBSCRIBE"
     static let userUnsubscribeEventName = "USER_UNSUBSCRIBE"
     
-    static let customerInformationStep = "customer"
+    // commons CheckoutStepValue; "customer" made gandalf reject the whole call (SFY-29151).
+    static let customerInformationStep = "customer-info"
     static let viewBasketStep = "view-basket"
     static let paymentInformationStep = "payment-info"
     static let paymentPurchaseStep = "purchase"
