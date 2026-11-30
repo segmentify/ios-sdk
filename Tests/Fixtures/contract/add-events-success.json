@@ -1,0 +1,89 @@
+{
+  "_comment": "Written from gandalf CampaignExecutorService.getResponse, RecommendProducts, EngagementExecutor and commons Product/PopupBannerCampaign (dev, 30 Nov 2026). Not recorded from a live response. Engagement dates are left out: their serialised format is not confirmed.",
+  "statusCode": "SUCCESS",
+  "timestamp": 1764496800000,
+  "u": { "gm": "ACTIVE", "ug": "ACTIVE" },
+  "responses": [
+    [
+      {
+        "type": "recommendProducts",
+        "delayAction": null,
+        "params": {
+          "actionName": "actn_1f2e3d",
+          "actionId": "act_contract_1",
+          "instanceId": "scn_contract_1",
+          "notificationTitle": "Recommended for you",
+          "staticItems": "[{\"productId\":\"s1\"}]",
+          "dynamicItems": "[{\"recommendationSource\":\"RECOMMENDATION_SOURCE_ALL_PRODUCTS\",\"timeFrame\":\"TIME_FRAME_THIS_WEEK\",\"score\":\"SCORE_VIEW\",\"itemCount\":\"2\"}]",
+          "inclusions": "[]",
+          "exclusions": "[]",
+          "recommendedProducts": {
+            "RECOMMENDATION_SOURCE_STATIC_ITEMS": [
+              {
+                "productId": "s1",
+                "name": "Static Shirt",
+                "url": "https://shop.example.com/s1?_sgm_campaign=scn_contract_1&_sgm_source=s1&_sgm_action=click",
+                "image": "https://shop.example.com/s1.jpg",
+                "price": 49.9,
+                "priceText": "49,90 TL",
+                "category": ["Shirts"],
+                "brand": "Acme",
+                "inStock": true
+              }
+            ],
+            "RECOMMENDATION_SOURCE_ALL_PRODUCTS|TIME_FRAME_THIS_WEEK|SCORE_VIEW": [
+              {
+                "productId": "p1",
+                "name": "Blue Shirt",
+                "url": "https://shop.example.com/p1?_sgm_campaign=scn_contract_1&_sgm_source=p1&_sgm_action=click",
+                "image": "https://shop.example.com/p1.jpg",
+                "price": 99.9,
+                "oldPrice": 129.9,
+                "category": ["Shirts", "Blue"],
+                "labels": ["new"],
+                "inStock": true,
+                "iosDeepLink": "acme://product/p1",
+                "androidDeepLink": "acme://product/p1"
+              },
+              {
+                "productId": "p2",
+                "name": "Out Of Stock Shirt",
+                "url": "https://shop.example.com/p2?_sgm_campaign=scn_contract_1&_sgm_source=p2&_sgm_action=click",
+                "price": 79.9,
+                "category": ["Shirts"]
+              }
+            ]
+          },
+          "type": "PRODUCT_PAGE"
+        }
+      }
+    ]
+  ],
+  "campaigns": [
+    [
+      {
+        "type": "POPUP_BANNER",
+        "name": "Winter sale",
+        "instanceId": "eng_contract_1",
+        "status": "ACTIVE",
+        "devices": ["IOS", "ANDROID"],
+        "prioritized": false,
+        "filters": [],
+        "title": "Winter sale",
+        "image": "https://shop.example.com/winter.jpg",
+        "url": "https://shop.example.com/sale",
+        "overlay": "true",
+        "verticalPosition": "middle",
+        "horizontalPosition": "center",
+        "html": "<div class=\"seg-popup\"><img src=\"https://shop.example.com/winter.jpg\"></div>",
+        "css": ".seg-popup { width: 300px; }",
+        "preJs": "",
+        "postJs": ""
+      }
+    ]
+  ],
+  "search": [[]],
+  "suggests": [[]],
+  "coupons": [[]],
+  "experiments": {}
+}

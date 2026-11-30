@@ -1,0 +1,5 @@
+{
+  "_comment": "Written from gandalf ResponseHelper.getResponse (dev, 30 Nov 2026). Not recorded. Every rejection and failure has this shape; only statusCode changes.",
+  "timestamp": 1764496800000,
+  "statusCode": "NO_USERID"
+}
