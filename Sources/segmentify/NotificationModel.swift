@@ -11,6 +11,8 @@ public class NotificationModel: Codable {
     public var deviceToken:String?
     public var instanceId:String?
     public var interactionId:String?
+    /// A Firebase server key is a secret and does not belong in an app.
+    @available(*, deprecated, message: "Do not put a Firebase server key in the app. Set providerType instead.")
     public var firebaseServerKey:String?
     public var type:NotificationType?
     public var topic:String?
@@ -23,11 +25,6 @@ public class NotificationModel: Codable {
     private var os:String?
 
     public init() {
-        
-        if(self.type != NotificationType.PERMISSION_INFO){
-            self.deviceToken = nil
-        }
-        
         self.os = "IOS"
         self.osVersion = UIDevice.current.systemVersion
         self.userId = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
@@ -35,7 +32,9 @@ public class NotificationModel: Codable {
         self.email = SegmentifyIdentity.email
         self.userName = SegmentifyIdentity.username
         
-        if(self.firebaseServerKey?.isEmpty == true){ self.providerType = ProviderType.APNS } else { self.providerType = ProviderType.FIREBASE}
+        // FIREBASE unless the app sets providerType: what every version so far
+        // sent (the firebaseServerKey check could never be true here).
+        self.providerType = ProviderType.FIREBASE
         
     }
 }
