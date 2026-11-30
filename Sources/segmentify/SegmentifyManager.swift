@@ -1127,7 +1127,10 @@ public class SegmentifyManager : NSObject {
     open func sendUserRegister(segmentifyObject: UserModel) {
         
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.registerStep
+        eventRequest.birthdate = segmentifyObject.birthdate
         
         
         let email = segmentifyObject.email
@@ -1222,6 +1225,8 @@ public class SegmentifyManager : NSObject {
     open func sendUserLogin(segmentifyObject : UserModel) {
         
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         let email = segmentifyObject.email
@@ -1261,6 +1266,8 @@ public class SegmentifyManager : NSObject {
     //Logout Event
     open func sendUserLogout(segmentifyObject : UserModel) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.logoutStep
         
         let email = segmentifyObject.email
@@ -1297,6 +1304,8 @@ public class SegmentifyManager : NSObject {
     //User Update Event
     open func sendUserUpdate(segmentifyObject : UserModel) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         
         let email = segmentifyObject.email
@@ -1344,6 +1353,8 @@ public class SegmentifyManager : NSObject {
     // Clear Last Search History Event
     open func sendUserClearLastSearchHistory(segmentifyObject : UserModel) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.deleteLastSearchStep
 
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1589,7 +1600,11 @@ public class SegmentifyManager : NSObject {
             SegmentifyLog.log("Error - you must fill quantity before accessing sendAddOrRemoveBasket event method")
             return
         }
-        eventRequest.basketStep = step
+        guard let basketStep = SegmentifyEventFields.basketStep(step) else {
+            SegmentifyLog.log("Error - basket event not sent: step must be add, remove or clear, but was \"\(step ?? "")\"")
+            return
+        }
+        eventRequest.basketStep = basketStep
         eventRequest.quantity = quantity
         eventRequest.productID = productId
         
@@ -1934,6 +1949,8 @@ public class SegmentifyManager : NSObject {
     //Register Event
     open func sendUserRegister(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         
         eventRequest.interactionId = nil
@@ -1972,6 +1989,8 @@ public class SegmentifyManager : NSObject {
     //Login Event
     open func sendUserLogin(username: String?, email: String?) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         eventRequest.interactionId = nil
@@ -1995,6 +2014,8 @@ public class SegmentifyManager : NSObject {
     //Logout Event
     open func sendUserLogout(username: String?, email: String?) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         eventRequest.interactionId = nil
@@ -2019,6 +2040,8 @@ public class SegmentifyManager : NSObject {
     //User Update Event
     open func sendUserUpdate(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?, isRegistered : AnyObject?, isLogin : AnyObject?) {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        // Only the events below that carry a birth date send one; never a previous user's.
+        eventRequest.birthdate = nil
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         eventRequest.externalId = username
         eventRequest.interactionId = nil
@@ -2180,8 +2203,13 @@ public class SegmentifyManager : NSObject {
     
     //Add or Remove Basket Event
     open func sendAddOrRemoveBasket(basketStep : String, productID : String, quantity : NSNumber,price : NSNumber?) {
+        // An unknown step makes the backend reject the whole call (SFY-29151).
+        guard let step = SegmentifyEventFields.basketStep(basketStep) else {
+            SegmentifyLog.log("Error - basket event not sent: step must be add, remove or clear, but was \"\(basketStep)\"")
+            return
+        }
         eventRequest.eventName = SegmentifyManager.basketOperationsEventName
-        eventRequest.basketStep = basketStep
+        eventRequest.basketStep = step
         eventRequest.productID = productID
         eventRequest.quantity = quantity
         eventRequest.interactionId = nil

@@ -461,6 +461,18 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["fullName"] = nil
         }
 
+        // commons UserOperations.birthDate: dd.MM.yyyy only. Any other form is
+        // left out, so the rest of the user event still arrives (SFY-29151).
+        if self.eventName == "USER_OPERATIONS", let birthdate = birthdate {
+            let birthDate = SegmentifyEventFields.birthDate(birthdate)
+            if birthDate == nil {
+                SegmentifyLog.log("birthDate left out of the user event: expected dd.MM.yyyy or yyyy-MM-dd, but was \"\(birthdate)\"")
+            }
+            dictionary["birthDate"] = birthDate
+        } else {
+            dictionary["birthDate"] = nil
+        }
+
         if self.eventName == "USER_OPERATIONS" {
             dictionary["segments"] = segments
         } else {
