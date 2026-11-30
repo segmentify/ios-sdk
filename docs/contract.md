@@ -237,7 +237,6 @@ None known. An unknown enum value or a wrong type fails the parse of the whole b
 
 | Field | Why |
 |---|---|
-| `birthdate` | Kept on the request but never written to the body; commons `UserOperations.birthDate` (`dd.MM.yyyy`) stays empty |
 | `age`, `advertisingIdentifier`, `appVersion`, `carrier`, `deviceName`, `deviceType`, `extra`, `firstTime`, `local`, `token`, `apiKey` (in the body), `noUpdate` | Sent, but no commons event has them, so gandalf drops them |
 
 ### 4.3 Response sections this SDK ignores
@@ -254,6 +253,8 @@ None known. An unknown enum value or a wrong type fails the parse of the whole b
 
 - Event names, `userId`, `sessionId`, `device`/`os` (`ios`), `osversion`, `lang`, `currency`, `region`, `params`, `sdkVersion`, `testMode`.
 - Every checkout step, including `customer-info` for `sendCustomerInformation` (it was `customer` before SFY-29151, which the backend rejected).
-- Basket steps `add`/`remove`, user steps, interaction and banner types.
+- Basket steps: `add`, `remove` and `clear` are sent lower-cased; an event with any other step is not sent (SFY-29151).
+- `birthDate` on user register and update events, as `dd.MM.yyyy`; `yyyy-MM-dd` is converted and any other form is left out (SFY-29151).
+- User steps, interaction and banner types.
 - Search `type`, `trigger`, `ordering` and `filters`.
 - `statusCode` other than `SUCCESS` is reported as a failure (SFY-28775).
