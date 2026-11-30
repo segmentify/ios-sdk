@@ -29,11 +29,8 @@ public class NotificationModel: Codable {
         self.osVersion = UIDevice.current.systemVersion
         self.userId = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
         
-        let email_ = UserDefaults.standard.object(forKey: "SEGMENTIFY_EMAIL") as? String
-        let username_ = UserDefaults.standard.object(forKey: "SEGMENTIFY_USERNAME") as? String
-        
-        if(email_?.isEmpty == false){  self.email = email_}
-        if(username_?.isEmpty == false){  self.userName = username_}
+        self.email = SegmentifyIdentity.email
+        self.userName = SegmentifyIdentity.username
         
         // FIREBASE unless the app sets providerType: what every version so far
         // sent (the firebaseServerKey check could never be true here).

@@ -126,8 +126,10 @@ public class SegmentifyManager : NSObject {
     static let maxWaitingEvents = 50
     private var eventRequest = SegmentifyRegisterRequest()
     private static let setup = ConfigModel()
-    // log status variable. Default: true
-    static var logStatus: Bool = true
+    /// Whether the SDK writes log lines when the app has not called logStatus(isVisible:).
+    /// Off: requests and responses carry personal data (SFY-28782).
+    static let defaultLogStatus = false
+    static var logStatus: Bool = defaultLogStatus
     static var _sessionKeepSecond: Int = 86400
     /// Waits between attempts to fetch the user id and session id.
     static let defaultSessionRetryDelays: [TimeInterval] = [1, 3]
@@ -188,6 +190,7 @@ public class SegmentifyManager : NSObject {
     override init() {
         super.init()
         self.eventRequest = SegmentifyRegisterRequest()
+        SegmentifyIdentity.migrateIfNeeded()
         // Taken before config: config fills this in later; events sent
         // meanwhile fail with SegmentifyNetworkError.notConfigured.
         applyConfiguration()
@@ -233,14 +236,14 @@ public class SegmentifyManager : NSObject {
         }
     
     @objc private func applicationDidBecomeActive() {
-            print("applicationDidBecomeActive")
+            SegmentifyLog.log("applicationDidBecomeActive")
             self.getUserIdAndSessionIdRequest {
-                print("received user id and session id")
+                SegmentifyLog.log("received user id and session id")
             }
         }
 
         @objc private func applicationDidBecomeDeactive() {
-            print("applicationDidBecomeDeactive")
+            SegmentifyLog.log("applicationDidBecomeDeactive")
             self.eventRequest.sessionID = nil
         }
     
@@ -288,7 +291,7 @@ public class SegmentifyManager : NSObject {
             }
             
             if(searches.isEmpty){
-                print("error : search response is not valid or empty")
+                SegmentifyLog.log("error : search response is not valid or empty")
                 callback(self.searchResponse)
                 return
             }
@@ -350,9 +353,7 @@ public class SegmentifyManager : NSObject {
             callback(self.searchResponse)
             
         }, failure: {(error: Error) in
-            if (self.debugMode) {
-                print("Request failed : \(error)")
-            }
+            SegmentifyLog.log("Request failed: \(error)")
             if let onFailure = onFailure {
                 onFailure(SegmentifyError.from(error))
             } else {
@@ -426,16 +427,14 @@ public class SegmentifyManager : NSObject {
             }
 
             if let statusCode = response["statusCode"] {
-                print("error : \(statusCode)")
+                SegmentifyLog.log("error : \(statusCode)")
             } else {
-                print("error : search response is not valid or empty")
+                SegmentifyLog.log("error : search response is not valid or empty")
             }
             self.deliverFacetedSearchCallback(callback, response: self.makeEmptyFacetedResponse())
 
         }, failure: {(error: Error) in
-            if self.debugMode {
-                print("Request failed : \(error)")
-            }
+            SegmentifyLog.log("Request failed: \(error)")
             if let onFailure = onFailure {
                 onFailure(SegmentifyError.from(error))
                 return
@@ -577,9 +576,7 @@ public class SegmentifyManager : NSObject {
             }
             callback(self.recommendations)
         }, failure: {(error: Error) in
-            if (self.debugMode) {
-                print("Request failed : \(error)")
-            }
+            SegmentifyLog.log("Request failed: \(error)")
             // Never hand back what an earlier response left in the shared array.
             self.recommendations.removeAll()
             if let onFailure = onFailure {
@@ -591,9 +588,7 @@ public class SegmentifyManager : NSObject {
     }
     
     private func logResponseProblem(_ message: String) {
-        if SegmentifyManager.logStatus {
-            print("Segmentify: \(message)")
-        }
+        SegmentifyLog.log(message)
     }
 
     private func clearData() {
@@ -1012,13 +1007,13 @@ public class SegmentifyManager : NSObject {
             
             let deviceToken = segmentifyObject.deviceToken
             guard  deviceToken != nil else {
-                print("Error - you must fill deviceToken before accessing sendNotification event")
+                SegmentifyLog.log("Error - you must fill deviceToken before accessing sendNotification event")
                 return
             }
             
         }
         if(SegmentifyManager.setup.dataCenterUrlPush == nil || SegmentifyManager.setup.dataCenterUrlPush == ""){
-            print("Error - you must set dataCenterUrlPush in setConfig before accessing sendNotification event")
+            SegmentifyLog.log("Error - you must set dataCenterUrlPush in setConfig before accessing sendNotification event")
             return
         }
         
@@ -1052,7 +1047,7 @@ public class SegmentifyManager : NSObject {
         
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             guard let _ = data, error == nil else {
-                print(error?.localizedDescription ?? "No data")
+                SegmentifyLog.log(error?.localizedDescription ?? "No data")
                 return
             }
         }
@@ -1062,14 +1057,14 @@ public class SegmentifyManager : NSObject {
     open func sendNotificationInteraction(segmentifyObject : NotificationModel) {
         
         if(SegmentifyManager.setup.dataCenterUrlPush == nil || SegmentifyManager.setup.dataCenterUrlPush == ""){
-            print("Error - you must set dataCenterUrlPush in setConfig before accessing sendNotificationInteraction event")
+            SegmentifyLog.log("Error - you must set dataCenterUrlPush in setConfig before accessing sendNotificationInteraction event")
             return
         }
         
         if( segmentifyObject.type == NotificationType.VIEW){
             let instanceId = segmentifyObject.instanceId
             guard instanceId != nil  else {
-                print("Error - you must fill instanceId or deviceToken before accessing sendNotification view event")
+                SegmentifyLog.log("Error - you must fill instanceId or deviceToken before accessing sendNotification view event")
                 return
             }
         }
@@ -1078,7 +1073,7 @@ public class SegmentifyManager : NSObject {
             let instanceId = segmentifyObject.instanceId
             
             guard instanceId != nil  else {
-                print("Error - you must fill instanceId or deviceToken before accessing sendNotification click event")
+                SegmentifyLog.log("Error - you must fill instanceId or deviceToken before accessing sendNotification click event")
                 return
             }
             
@@ -1099,7 +1094,7 @@ public class SegmentifyManager : NSObject {
 
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             guard let _ = data, error == nil else {
-                print(error?.localizedDescription ?? "No data")
+                SegmentifyLog.log(error?.localizedDescription ?? "No data")
                 return
             }
         }
@@ -1112,7 +1107,7 @@ public class SegmentifyManager : NSObject {
         guard let dataCenter = SegmentifyManager.setup.dataCenterUrlPush, !dataCenter.isEmpty,
               let apiKey = SegmentifyManager.setup.apiKey, !apiKey.isEmpty,
               let url = URL(string: dataCenter + path + "?apiKey=" + apiKey) else {
-            print("Error - SegmentifyManager.config and setPushConfig must be called before sending push events")
+            SegmentifyLog.log("Error - SegmentifyManager.config and setPushConfig must be called before sending push events")
             return nil
         }
         var request = URLRequest(url: url)
@@ -1138,12 +1133,11 @@ public class SegmentifyManager : NSObject {
         let username = segmentifyObject.externalId
         
         guard email != nil || username != nil else {
-            print("Error - you must fill userId or email before accessing sendUserLogout event")
+            SegmentifyLog.log("Error - you must fill userId or email before accessing sendUserLogout event")
             return
         }
         
-        UserDefaults.standard.set(email, forKey: "SEGMENTIFY_EMAIL")
-        UserDefaults.standard.set(username, forKey: "SEGMENTIFY_USERNAME")
+        SegmentifyIdentity.store(email: email, username: username)
 
         eventRequest.instanceId = nil
         
@@ -1233,12 +1227,11 @@ public class SegmentifyManager : NSObject {
         let username = segmentifyObject.externalId
         
         guard email != nil || username != nil else {
-            print("Error - you must fill userId or email before accessing sendUserLogin event")
+            SegmentifyLog.log("Error - you must fill userId or email before accessing sendUserLogin event")
             return
         }
 
-        UserDefaults.standard.set(email, forKey: "SEGMENTIFY_EMAIL")
-        UserDefaults.standard.set(username, forKey: "SEGMENTIFY_USERNAME")
+        SegmentifyIdentity.store(email: email, username: username)
         
         
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1273,7 +1266,7 @@ public class SegmentifyManager : NSObject {
         let username = segmentifyObject.externalId
         
         guard email != nil || username != nil else {
-            print("Error - you must fill userId or email before accessing sendUserLogout event")
+            SegmentifyLog.log("Error - you must fill userId or email before accessing sendUserLogout event")
             return
         }
         
@@ -1309,12 +1302,11 @@ public class SegmentifyManager : NSObject {
         let username = segmentifyObject.externalId
         
         guard email != nil || username != nil else {
-            print("Error - you must fill username or email before accessing sendUserUpdate event")
+            SegmentifyLog.log("Error - you must fill username or email before accessing sendUserUpdate event")
             return
         }
         
-        UserDefaults.standard.set(email, forKey: "SEGMENTIFY_EMAIL")
-        UserDefaults.standard.set(username, forKey: "SEGMENTIFY_USERNAME")
+        SegmentifyIdentity.store(email: email, username: username)
         
         
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1378,7 +1370,7 @@ public class SegmentifyManager : NSObject {
     //Change User Event
     @available(*, deprecated)
     open func sendChangeUser(segmentifyObject : UserChangeModel) {
-        print("Deprecated - This method is deprecated")
+        SegmentifyLog.log("Deprecated - This method is deprecated")
         return
     }
     
@@ -1393,12 +1385,12 @@ public class SegmentifyManager : NSObject {
         
         let totalPrice = segmentifyObject.totalPrice
         guard totalPrice != nil else {
-            print("Error - you must fill userId before accessing sendPurchase event")
+            SegmentifyLog.log("Error - you must fill userId before accessing sendPurchase event")
             return
         }
         let productList = segmentifyObject.productList
         guard productList != nil else {
-            print("Error - you must fill productList before accessing sendPurchase event method")
+            SegmentifyLog.log("Error - you must fill productList before accessing sendPurchase event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1449,12 +1441,12 @@ public class SegmentifyManager : NSObject {
         
         let totalPrice = segmentifyObject.totalPrice
         guard totalPrice != nil else {
-            print("Error - you must fill userId before accessing sendPaymentInformation event method")
+            SegmentifyLog.log("Error - you must fill userId before accessing sendPaymentInformation event method")
             return
         }
         let productList = segmentifyObject.productList
         guard productList != nil else {
-            print("Error - you must fill productList before accessing sendPaymentInformation event method")
+            SegmentifyLog.log("Error - you must fill productList before accessing sendPaymentInformation event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1504,12 +1496,12 @@ public class SegmentifyManager : NSObject {
         
         let totalPrice = segmentifyObject.totalPrice
         guard totalPrice != nil else {
-            print("Error - you must fill userId before accessing sendCustomerInformation event method")
+            SegmentifyLog.log("Error - you must fill userId before accessing sendCustomerInformation event method")
             return
         }
         let productList = segmentifyObject.productList
         guard productList != nil else {
-            print("Error - you must fill productList before accessing sendCustomerInformation event method")
+            SegmentifyLog.log("Error - you must fill productList before accessing sendCustomerInformation event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1551,12 +1543,12 @@ public class SegmentifyManager : NSObject {
 
         let totalPrice = segmentifyObject.totalPrice
         guard totalPrice != nil else {
-            print("Error - you must fill userId before accessing sendViewBasket event")
+            SegmentifyLog.log("Error - you must fill userId before accessing sendViewBasket event")
             return
         }
         let productList = segmentifyObject.productList
         guard productList != nil else {
-            print("Error - you must fill productList before accessing sendViewBasket event method")
+            SegmentifyLog.log("Error - you must fill productList before accessing sendViewBasket event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1583,17 +1575,17 @@ public class SegmentifyManager : NSObject {
         
         let step = segmentifyObject.step
         guard step != nil else {
-            print("Error - you must fill step before accessing sendAddOrRemoveBasket event method")
+            SegmentifyLog.log("Error - you must fill step before accessing sendAddOrRemoveBasket event method")
             return
         }
         let productId = segmentifyObject.productId
         guard productId != nil else {
-            print("Error - you must fill productId before accessing sendAddOrRemoveBasket event method")
+            SegmentifyLog.log("Error - you must fill productId before accessing sendAddOrRemoveBasket event method")
             return
         }
         let quantity = segmentifyObject.quantity
         guard quantity != nil else {
-            print("Error - you must fill quantity before accessing sendAddOrRemoveBasket event method")
+            SegmentifyLog.log("Error - you must fill quantity before accessing sendAddOrRemoveBasket event method")
             return
         }
         eventRequest.basketStep = step
@@ -1656,27 +1648,27 @@ public class SegmentifyManager : NSObject {
         
         let productId = segmentifyObject.productId
         guard productId != nil else {
-            print("Error - you must fill productId before accessing sendProductView event")
+            SegmentifyLog.log("Error - you must fill productId before accessing sendProductView event")
             return
         }
         let title = segmentifyObject.name
         guard title != nil else {
-            print("Error - you must fill title before accessing sendProductView event method")
+            SegmentifyLog.log("Error - you must fill title before accessing sendProductView event method")
             return
         }
         let url = segmentifyObject.url
         guard url != nil else {
-            print("Error - you must fill url before accessing sendProductView event method")
+            SegmentifyLog.log("Error - you must fill url before accessing sendProductView event method")
             return
         }
         let image = segmentifyObject.image
         guard image != nil else {
-            print("Error - you must fill image before accessing sendProductView event method")
+            SegmentifyLog.log("Error - you must fill image before accessing sendProductView event method")
             return
         }
         if segmentifyObject.category != nil {
             if segmentifyObject.categories != nil {
-                print("Error - you can not both fill category and categpries parameters")
+                SegmentifyLog.log("Error - you can not both fill category and categpries parameters")
                 return
             } else {
                 eventRequest.category = segmentifyObject.category
@@ -1685,13 +1677,13 @@ public class SegmentifyManager : NSObject {
             if let categories = segmentifyObject.categories {
                 eventRequest.categories = categories
             } else {
-                print("Error - you should fill one of category and categpries parameters")
+                SegmentifyLog.log("Error - you should fill one of category and categpries parameters")
                 return
             }
         }
         let price = segmentifyObject.price
         guard price != nil else {
-            print("Error - you must fill price before accessing sendProductView event method")
+            SegmentifyLog.log("Error - you must fill price before accessing sendProductView event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1868,7 +1860,7 @@ public class SegmentifyManager : NSObject {
         }
         let category = segmentifyObject.category
         guard category != nil else {
-            print("Error - you must fill category before accessing sendPageView event method")
+            SegmentifyLog.log("Error - you must fill category before accessing sendPageView event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1894,7 +1886,7 @@ public class SegmentifyManager : NSObject {
         eventRequest.eventName = SegmentifyManager.customEventName
         let type = segmentifyObject.type
         guard type != nil else {
-            print("Error - you must fill type before accessing sendCustomEvent event method")
+            SegmentifyLog.log("Error - you must fill type before accessing sendCustomEvent event method")
             return
         }
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -2815,9 +2807,7 @@ public class SegmentifyManager : NSObject {
     }
 
     private func logWaitingEvent(_ message: String, _ snapshot: EventSnapshot) {
-        if SegmentifyManager.logStatus {
-            print("Segmentify: event \(snapshot.eventName ?? "unknown") \(message)")
-        }
+        SegmentifyLog.log("event \(snapshot.eventName ?? "unknown") \(message)")
     }
 
     /// Stores the keys returned by `/get/key`. A key is requested only when the
