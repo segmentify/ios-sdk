@@ -231,9 +231,7 @@ Checked against `Sources/segmentify` on `master` (30 November 2026).
 
 ### 4.1 Requests the backend rejects
 
-| Gap | Effect |
-|---|---|
-| `sendCustomerInfo…` sends checkout `step: "customer"`; commons only knows `customer-info` | The body fails to parse, so gandalf answers `NO_EVENT` and **every event in that call is lost**. Track: SFY-29151 |
+None known. An unknown enum value or a wrong type fails the parse of the whole body, so gandalf answers `NO_EVENT` and **every event in that call is lost**; `CheckoutStepContractTests` holds the checkout steps to the backend's set.
 
 ### 4.2 Fields the backend never sees
 
@@ -255,6 +253,7 @@ Checked against `Sources/segmentify` on `master` (30 November 2026).
 ### 4.4 Already matching
 
 - Event names, `userId`, `sessionId`, `device`/`os` (`ios`), `osversion`, `lang`, `currency`, `region`, `params`, `sdkVersion`, `testMode`.
-- Basket steps `add`/`remove`, the other checkout steps, user steps, interaction and banner types.
+- Every checkout step, including `customer-info` for `sendCustomerInformation` (it was `customer` before SFY-29151, which the backend rejected).
+- Basket steps `add`/`remove`, user steps, interaction and banner types.
 - Search `type`, `trigger`, `ordering` and `filters`.
 - `statusCode` other than `SUCCESS` is reported as a failure (SFY-28775).
