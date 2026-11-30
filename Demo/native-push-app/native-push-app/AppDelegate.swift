@@ -46,7 +46,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         
         // handlePushReceived sends the VIEW interaction with instanceId (incl. FCM's
-        // gcm.notification.instanceId), correlationId and providerType from the payload
+        // gcm.notification.instanceId), the reference ids (correlationId, mccCampaignId,
+        // notificationId, subscriptionId, userId) and providerType from the payload
         let payload = SegmentifyPushPayload(userInfo: notification.request.content.userInfo)
         SegmentifyManager.sharedManager().handlePushReceived(payload)
         completionHandler([.banner, .sound, .badge])

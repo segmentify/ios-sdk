@@ -60,21 +60,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         
         if(application.applicationState == UIApplication.State.background){
 
-            let apns_instanceId = userInfo["instanceId"]
-            let f_instanceId = userInfo["gcm.notification.instanceId"]
-            var instanceId_  = ""
-            
-            if(apns_instanceId != nil){
-                instanceId_ = apns_instanceId as! String
-            }
-            else if(f_instanceId != nil){
-                instanceId_ = f_instanceId as! String
-            }
-
-            let obj = NotificationModel()
-            obj.instanceId = instanceId_
+            // fromPush reads instanceId (APNs or FCM's gcm.notification.instanceId) and the
+            // reference ids (correlationId, mccCampaignId, notificationId, subscriptionId, userId)
+            let obj = NotificationModel.fromPush(userInfo: userInfo, type: .VIEW)
             obj.params = ["price": "123", "productId": "13", "quantity": "132"]
-            obj.type = NotificationType.VIEW
             
             SegmentifyManager.sharedManager().sendNotificationInteraction(segmentifyObject: obj)
 
