@@ -174,26 +174,44 @@ final class PushClickInteractionTests: XCTestCase {
         }
     }
 
-    func testFromPushCopiesAllReferenceIds() {
-        let model = NotificationModel.fromPush(userInfo: [
-            "instanceId": "psh_abc", "correlationId": "corr-1", "mccCampaignId": "mcc-1",
-            "notificationId": "notif-1", "subscriptionId": "sub-1", "userId": "push-user"
-        ], type: .CLICK)
+    func testFromPushCopiesAllReferenceIdsAndThePushUserReplacesTheStoredUser() {
+        withStoredUserId("stored-user") {
+            let model = NotificationModel.fromPush(userInfo: [
+                "instanceId": "psh_abc", "correlationId": "corr-1", "mccCampaignId": "mcc-1",
+                "notificationId": "notif-1", "subscriptionId": "sub-1", "userId": "push-user"
+            ], type: .CLICK)
 
-        XCTAssertEqual(model.correlationId, "corr-1")
-        XCTAssertEqual(model.mccCampaignId, "mcc-1")
-        XCTAssertEqual(model.notificationId, "notif-1")
-        XCTAssertEqual(model.subscriptionId, "sub-1")
-        XCTAssertEqual(model.userId, "push-user")
+            XCTAssertEqual(model.correlationId, "corr-1")
+            XCTAssertEqual(model.mccCampaignId, "mcc-1")
+            XCTAssertEqual(model.notificationId, "notif-1")
+            XCTAssertEqual(model.subscriptionId, "sub-1")
+            XCTAssertEqual(model.userId, "push-user")
+        }
     }
 
     func testFromPushKeepsStoredUserWhenPushHasNoUserId() {
-        UserDefaults.standard.set("stored-user", forKey: "SEGMENTIFY_USER_ID")
-        defer { UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_USER_ID") }
+        withStoredUserId("stored-user") {
+            let model = NotificationModel.fromPush(userInfo: ["instanceId": "psh_abc"], type: .VIEW)
 
-        let model = NotificationModel.fromPush(userInfo: ["instanceId": "psh_abc"], type: .VIEW)
+            XCTAssertEqual(model.userId, "stored-user")
+        }
+    }
 
-        XCTAssertEqual(model.userId, "stored-user")
+    /// Runs `body` with SEGMENTIFY_USER_ID set to `userId`, then puts back the value that was
+    /// there before (or removes the key), so the test does not change the real stored user.
+    /// NotificationModel reads UserDefaults.standard, so a separate suite would not be seen.
+    private func withStoredUserId(_ userId: String, _ body: () throws -> Void) rethrows {
+        let key = "SEGMENTIFY_USER_ID"
+        let previous = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(userId, forKey: key)
+        defer {
+            if let previous = previous {
+                UserDefaults.standard.set(previous, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        try body()
     }
 
     func testReferenceIdsAreEncodedInInteractionBody() throws {
