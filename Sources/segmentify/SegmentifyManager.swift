@@ -1013,10 +1013,8 @@ public class SegmentifyManager : NSObject {
     }
 
     open func sendNotificationInteraction(segmentifyObject : NotificationModel) {
-        // push-sender sends "" when a push has no correlationId; don't report a blank one
-        if segmentifyObject.correlationId?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-            segmentifyObject.correlationId = nil
-        }
+        // push-sender sends "" when a push has no reference id; don't report blank ones
+        segmentifyObject.dropBlankReferenceIds()
         
         if(SegmentifyManager.setup.dataCenterUrlPush == nil || SegmentifyManager.setup.dataCenterUrlPush == ""){
             print("Error - you must set dataCenterUrlPush in setConfig before accessing sendNotificationInteraction event")

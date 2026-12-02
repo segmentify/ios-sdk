@@ -34,6 +34,10 @@ public struct SegmentifyPushPayload: Equatable {
     public internal(set) var userId: String?
     /// The send request's correlationId; nil when missing or empty (push-sender sends "" when there is none).
     public internal(set) var correlationId: String?
+    /// Unifonic reference ids; push-sender sends them only for Unifonic accounts. nil when missing or empty.
+    public internal(set) var mccCampaignId: String?
+    public internal(set) var notificationId: String?
+    public internal(set) var subscriptionId: String?
     public internal(set) var actions: [SegmentifyPushAction]
     public internal(set) var providerType: ProviderType
 
@@ -81,6 +85,9 @@ public struct SegmentifyPushPayload: Equatable {
         dataCenterUrl = SegmentifyPushPayload.string(userInfo["dataCenterUrl"])
         userId = SegmentifyPushPayload.string(userInfo["userId"])
         correlationId = SegmentifyPushPayload.string(userInfo["correlationId"])
+        mccCampaignId = SegmentifyPushPayload.string(userInfo["mccCampaignId"])
+        notificationId = SegmentifyPushPayload.string(userInfo["notificationId"])
+        subscriptionId = SegmentifyPushPayload.string(userInfo["subscriptionId"])
         actions = SegmentifyPushPayload.actions(from: userInfo["actions"])
         providerType = SegmentifyPushPayload.isFirebasePayload(userInfo) ? .FIREBASE : .APNS
     }
