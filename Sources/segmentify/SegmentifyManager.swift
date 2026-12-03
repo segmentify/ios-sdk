@@ -1124,11 +1124,16 @@ public class SegmentifyManager : NSObject {
 
     //EVENTS
     //Register Event
+    /// Starts a user event on the shared request. The birth date is cleared:
+    /// only register and update carry one, and never a previous user's.
+    private func beginUserEvent() {
+        eventRequest.eventName = SegmentifyManager.userOperationEventName
+        eventRequest.birthdate = nil
+    }
+
     open func sendUserRegister(segmentifyObject: UserModel) {
         
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.registerStep
         eventRequest.birthdate = segmentifyObject.birthdate
         
@@ -1224,9 +1229,7 @@ public class SegmentifyManager : NSObject {
     //Login Event
     open func sendUserLogin(segmentifyObject : UserModel) {
         
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         let email = segmentifyObject.email
@@ -1265,9 +1268,7 @@ public class SegmentifyManager : NSObject {
     
     //Logout Event
     open func sendUserLogout(segmentifyObject : UserModel) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.logoutStep
         
         let email = segmentifyObject.email
@@ -1303,9 +1304,7 @@ public class SegmentifyManager : NSObject {
     
     //User Update Event
     open func sendUserUpdate(segmentifyObject : UserModel) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         
         let email = segmentifyObject.email
@@ -1352,9 +1351,7 @@ public class SegmentifyManager : NSObject {
 
     // Clear Last Search History Event
     open func sendUserClearLastSearchHistory(segmentifyObject : UserModel) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.deleteLastSearchStep
 
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -1948,9 +1945,7 @@ public class SegmentifyManager : NSObject {
     //Alternative Events
     //Register Event
     open func sendUserRegister(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         
         eventRequest.interactionId = nil
@@ -1988,9 +1983,7 @@ public class SegmentifyManager : NSObject {
     
     //Login Event
     open func sendUserLogin(username: String?, email: String?) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         eventRequest.interactionId = nil
@@ -2013,9 +2006,7 @@ public class SegmentifyManager : NSObject {
     
     //Logout Event
     open func sendUserLogout(username: String?, email: String?) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.signInStep
         
         eventRequest.interactionId = nil
@@ -2039,9 +2030,7 @@ public class SegmentifyManager : NSObject {
     
     //User Update Event
     open func sendUserUpdate(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?, isRegistered : AnyObject?, isLogin : AnyObject?) {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        // Only the events below that carry a birth date send one; never a previous user's.
-        eventRequest.birthdate = nil
+        beginUserEvent()
         eventRequest.userOperationStep = SegmentifyManager.updateUserStep
         eventRequest.externalId = username
         eventRequest.interactionId = nil

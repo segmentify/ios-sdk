@@ -54,7 +54,7 @@ enum SegmentifyEventFields {
         return numbers
     }
 
-    /// False for a day that does not exist, such as 31 February.
+    /// False for a day that does not exist, such as 31 February or any day of year 0.
     private static func isRealDate(day: Int, month: Int, year: Int) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? calendar.timeZone

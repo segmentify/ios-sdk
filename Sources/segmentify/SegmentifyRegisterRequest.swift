@@ -466,7 +466,8 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
         if self.eventName == "USER_OPERATIONS", let birthdate = birthdate {
             let birthDate = SegmentifyEventFields.birthDate(birthdate)
             if birthDate == nil {
-                SegmentifyLog.log("birthDate left out of the user event: expected dd.MM.yyyy or yyyy-MM-dd, but was \"\(birthdate)\"")
+                // The value itself is not logged: it is the user's birth date.
+                SegmentifyLog.log("birthDate left out of the user event: expected dd.MM.yyyy or yyyy-MM-dd")
             }
             dictionary["birthDate"] = birthDate
         } else {
