@@ -94,4 +94,20 @@ final class UserEventStepTests: XCTestCase {
         manager.sendUserLogout(segmentifyObject: user("model-logout@example.com"))
         XCTAssertEqual(step(for: "model-logout@example.com"), "signout")
     }
+
+    // MARK: One user's details never travel with another user's event
+
+    func testAUsersProfileIsNotCarriedOverToTheNextUsersEvent() {
+        manager.sendUserUpdate(username: "first-user", fullName: "First User", email: "first@example.com", mobilePhone: "+905550000001", gender: nil, age: "30", birthdate: nil, isRegistered: true as AnyObject, isLogin: true as AnyObject)
+        XCTAssertEqual(step(for: "first@example.com"), "update")
+        XCTAssertEqual(userEvent(for: "first@example.com")?["fullName"] as? String, "First User")
+
+        manager.sendUserLogin(username: nil, email: "second@example.com")
+        XCTAssertEqual(step(for: "second@example.com"), "signin")
+
+        let second = userEvent(for: "second@example.com") ?? [:]
+        for field in ["fullName", "phone", "age", "externalId", "isRegistered", "isLogin"] {
+            XCTAssertNil(second[field], "the first user's \(field) was sent with the second user's event")
+        }
+    }
 }
