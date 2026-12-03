@@ -1166,6 +1166,18 @@ public class SegmentifyManager : NSObject {
             eventRequest.currency = segmentifyObject.currency
         }
 
+        // The same fields as sendUserUpdate(segmentifyObject:). Without them
+        // the event carried no user, or the one of the event before (SFY-29442).
+        eventRequest.externalId = username
+        eventRequest.email = email
+        eventRequest.fullName = segmentifyObject.fullName
+        eventRequest.mobilePhone = segmentifyObject.mobilePhone
+        eventRequest.gender = segmentifyObject.gender
+        eventRequest.age = segmentifyObject.age
+        eventRequest.memberSince = segmentifyObject.memberSince
+        eventRequest.location = segmentifyObject.location
+        eventRequest.segments = segmentifyObject.segments
+
         setIDAndSendEvent()
     }
 
