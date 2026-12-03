@@ -1,0 +1,97 @@
+import XCTest
+@testable import Segmentify
+
+/// SFY-29442: every user event reaches the backend with its own step
+/// (commons UserOperationsStepValue), whichever variant of the method sends it.
+final class UserEventStepTests: XCTestCase {
+    private var manager: SegmentifyManager!
+    private let lock = NSLock()
+    private var bodies: [[String: Any]] = []
+    private var originalStorage: KeychainStorage!
+
+    override func setUp() {
+        super.setUp()
+        // User events store the e-mail and username; keep them out of the simulator's Keychain.
+        originalStorage = SegmentifyIdentity.storage
+        SegmentifyIdentity.storage = InMemoryKeychain()
+        URLProtocol.registerClass(MockURLProtocol.self)
+        SegmentifyTestSupport.configureSegmentify()
+        manager = SegmentifyManager.sharedManager()
+        MockURLProtocol.requestHandler = SegmentifyTestSupport.routeRequests { [unowned self] request in
+            if let body = SegmentifyTestSupport.requestBody(of: request) {
+                self.lock.lock()
+                self.bodies.append(body)
+                self.lock.unlock()
+            }
+            return (SegmentifyTestSupport.httpResponse(for: request), try SegmentifyTestSupport.jsonData(["statusCode": "SUCCESS", "responses": [[]]]))
+        }
+    }
+
+    override func tearDown() {
+        URLProtocol.unregisterClass(MockURLProtocol.self)
+        MockURLProtocol.requestHandler = nil
+        SegmentifyTestSupport.resetTestNetworking()
+        SegmentifyIdentity.storage = originalStorage
+        super.tearDown()
+    }
+
+    /// The step of the user event sent for the user with this e-mail address.
+    private func step(for email: String) -> String? {
+        waitUntil("the user event of \(email)") { self.userEvent(for: email) != nil }
+        return userEvent(for: email)?["step"] as? String
+    }
+
+    private func userEvent(for email: String) -> [String: Any]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return bodies.first { $0["name"] as? String == "USER_OPERATIONS" && $0["email"] as? String == email }
+    }
+
+    private func user(_ email: String) -> UserModel {
+        let user = UserModel()
+        user.email = email
+        return user
+    }
+
+    // MARK: The variants that take separate values
+
+    func testALogoutIsSentAsSignout() {
+        manager.sendUserLogout(username: "jane", email: "logout@example.com")
+
+        XCTAssertEqual(step(for: "logout@example.com"), "signout")
+    }
+
+    func testARegistrationIsSentAsSignup() {
+        manager.sendUserRegister(username: "jane", fullName: nil, email: "register@example.com", mobilePhone: nil, gender: nil, age: nil, birthdate: nil)
+
+        XCTAssertEqual(step(for: "register@example.com"), "signup")
+    }
+
+    func testALoginIsSentAsSignin() {
+        manager.sendUserLogin(username: "jane", email: "login@example.com")
+
+        XCTAssertEqual(step(for: "login@example.com"), "signin")
+    }
+
+    func testAnUpdateIsSentAsUpdate() {
+        manager.sendUserUpdate(username: "jane", fullName: nil, email: "update@example.com", mobilePhone: nil, gender: nil, age: nil, birthdate: nil, isRegistered: nil, isLogin: nil)
+
+        XCTAssertEqual(step(for: "update@example.com"), "update")
+    }
+
+    // MARK: The variants that take a UserModel
+
+    func testEveryModelVariantSendsItsOwnStep() {
+        manager.sendUserRegister(segmentifyObject: user("model-register@example.com"))
+        XCTAssertEqual(step(for: "model-register@example.com"), "signup")
+
+        manager.sendUserLogin(segmentifyObject: user("model-login@example.com"))
+        XCTAssertEqual(step(for: "model-login@example.com"), "signin")
+
+        manager.sendUserUpdate(segmentifyObject: user("model-update@example.com"))
+        XCTAssertEqual(step(for: "model-update@example.com"), "update")
+
+        manager.sendUserLogout(segmentifyObject: user("model-logout@example.com"))
+        XCTAssertEqual(step(for: "model-logout@example.com"), "signout")
+    }
+}
