@@ -1946,7 +1946,7 @@ public class SegmentifyManager : NSObject {
     //Register Event
     open func sendUserRegister(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?) {
         beginUserEvent()
-        eventRequest.userOperationStep = SegmentifyManager.updateUserStep
+        eventRequest.userOperationStep = SegmentifyManager.registerStep
         
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
@@ -2007,7 +2007,7 @@ public class SegmentifyManager : NSObject {
     //Logout Event
     open func sendUserLogout(username: String?, email: String?) {
         beginUserEvent()
-        eventRequest.userOperationStep = SegmentifyManager.signInStep
+        eventRequest.userOperationStep = SegmentifyManager.logoutStep
         
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
