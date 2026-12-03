@@ -103,7 +103,7 @@ final class EventFieldRulesTests: XCTestCase {
     }
 
     func testWhatIsNotADateIsNotABirthDate() {
-        for value in ["31.02.1990", "1990-02-31", "17/05/1990", "05.17.1990", "1990", "17.5.90", "yesterday", ""] {
+        for value in ["31.02.1990", "1990-02-31", "17/05/1990", "05.17.1990", "1990", "17.5.90", "yesterday", "", "01.01.0000", "0000-01-01"] {
             XCTAssertNil(SegmentifyEventFields.birthDate(value), "accepted \"\(value)\"")
         }
         XCTAssertNil(SegmentifyEventFields.birthDate(nil))
@@ -139,6 +139,25 @@ final class EventFieldRulesTests: XCTestCase {
         let body = sent("USER_OPERATIONS").first ?? [:]
         XCTAssertNil(body["birthDate"], "the backend would reject the whole call")
         XCTAssertEqual(body["email"] as? String, "user@example.com")
+    }
+
+    func testAnUnreadableBirthDateIsNotWrittenToTheLog() {
+        var lines: [String] = []
+        let originalSink = SegmentifyLog.sink
+        SegmentifyLog.sink = { lines.append($0) }
+        _ = SegmentifyManager.logStatus(isVisible: true)
+        defer {
+            _ = SegmentifyManager.logStatus(isVisible: false)
+            SegmentifyLog.sink = originalSink
+        }
+        let request = SegmentifyRegisterRequest()
+        request.eventName = "USER_OPERATIONS"
+        request.birthdate = "17/05/1990"
+
+        _ = request.toDictionary()
+
+        XCTAssertTrue(lines.contains { $0.contains("birthDate") }, "the app's developer is not told: \(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("17/05/1990") }, "a user's birth date is in the log: \(lines)")
     }
 
     func testABirthDateIsNotCarriedOverToTheNextUsersEvent() {
