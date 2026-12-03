@@ -1124,11 +1124,25 @@ public class SegmentifyManager : NSObject {
 
     //EVENTS
     //Register Event
-    /// Starts a user event on the shared request. The birth date is cleared:
-    /// only register and update carry one, and never a previous user's.
+    /// Starts a user event on the shared request. Everything about the user
+    /// is cleared first: each event then sets what it carries, and never
+    /// sends what the event before it left behind, which may be another
+    /// user's (SFY-29151, SFY-29442).
     private func beginUserEvent() {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        eventRequest.externalId = nil
+        eventRequest.email = nil
+        eventRequest.fullName = nil
+        eventRequest.mobilePhone = nil
+        eventRequest.gender = nil
+        eventRequest.age = nil
         eventRequest.birthdate = nil
+        eventRequest.memberSince = nil
+        eventRequest.location = nil
+        eventRequest.segments = nil
+        eventRequest.isRegistered = nil
+        eventRequest.isLogin = nil
+        eventRequest.lastSearchDeletedKeywords = nil
     }
 
     open func sendUserRegister(segmentifyObject: UserModel) {
