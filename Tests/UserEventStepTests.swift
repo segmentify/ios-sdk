@@ -130,6 +130,20 @@ final class UserEventStepTests: XCTestCase {
         XCTAssertNil(productView("unisex-1")?["gender"], "the user's gender was sent as the product's gender")
     }
 
+    func testOneProductsDetailsAreNotSentWithTheNextProduct() {
+        manager.sendProductView(productID: "first-product", title: "Red shirt", category: ["Shirts"], price: 20, brand: "Acme", inStock: nil, url: "https://shop.example/shirt", image: "https://shop.example/shirt.jpg", imageXS: "https://shop.example/shirt-xs.jpg", imageS: nil, imageM: nil, imageL: nil, imageXL: nil, gender: "male", colors: ["red"], sizes: ["M"], labels: ["new"], noUpdate: nil, lang: nil, params: nil, region: nil) { _ in }
+        waitUntil("the first product view") { self.productView("first-product") != nil }
+        XCTAssertEqual(productView("first-product")?["brand"] as? String, "Acme")
+
+        manager.sendProductView(productID: "second-product", title: "Scarf", category: ["Accessories"], price: 10, brand: nil, inStock: nil, url: "https://shop.example/scarf", image: "https://shop.example/scarf.jpg", imageXS: nil, imageS: nil, imageM: nil, imageL: nil, imageXL: nil, gender: nil, colors: nil, sizes: nil, labels: nil, noUpdate: nil, lang: nil, params: nil, region: nil) { _ in }
+        waitUntil("the second product view") { self.productView("second-product") != nil }
+
+        let second = productView("second-product") ?? [:]
+        for field in ["brand", "imageXS", "gender", "colors", "sizes", "labels"] {
+            XCTAssertNil(second[field], "the first product's \(field) was sent with the second product")
+        }
+    }
+
     private func productView(_ productId: String) -> [String: Any]? {
         lock.lock()
         defer { lock.unlock() }
