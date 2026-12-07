@@ -138,6 +138,14 @@ final class EventIndependenceTests: XCTestCase {
         assertNothingLeaked(into: body("the minimal login", where: named("USER_OPERATIONS", "email", "minimal@example.com")))
     }
 
+    func testAPurchaseCarriesItsOrderNumberWithNoBasketEventBeforeIt() {
+        manager.sendPurchase(totalPrice: 301, productList: products, orderNo: "order-42", lang: nil, params: nil) { _ in }
+
+        let purchase = body("the purchase", where: { $0["name"] as? String == "CHECKOUT" && ($0["totalPrice"] as? NSNumber)?.intValue == 301 })
+        XCTAssertEqual(purchase["orderNo"] as? String, "order-42")
+        XCTAssertEqual(purchase["step"] as? String, "purchase")
+    }
+
     func testAnEventKeepsTheLanguageSetByAnEarlierEvent() {
         manager.sendPageView(category: "Language Page", subCategory: nil, recommendIds: nil, lang: "TR", params: nil) { _ in }
         _ = body("the page view that sets the language", where: named("PAGE_VIEW", "category", "Language Page"))

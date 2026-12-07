@@ -413,7 +413,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["currency"] = nil
         }
 
-        if (self.eventName == "CHECKOUT" && self.basketStep != nil) || self.eventName == "BASKET_OPERATIONS" {
+        if self.eventName == "BASKET_OPERATIONS" {
             dictionary["quantity"] = quantity as Any?
         } else {
             dictionary["quantity"] = nil
@@ -495,7 +495,9 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["step"] = self.basketStep
         }
 
-        if self.eventName == "CHECKOUT" && basketStep != nil {
+        // Not tied to basketStep: that is a basket event's field, and a checkout
+        // only had one when a basket event had been sent before it (SFY-28804).
+        if self.eventName == "CHECKOUT" {
             dictionary["orderNo"] = orderNo
         } else {
             dictionary["orderNo"] = nil
