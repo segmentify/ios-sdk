@@ -311,7 +311,8 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["totalPrice"] = nil
         }
 
-        if self.eventName == "PRODUCT_VIEW" {
+        // A product's gender on a product view, the user's on a user event.
+        if self.eventName == "PRODUCT_VIEW" || self.eventName == "USER_OPERATIONS" {
             dictionary["gender"] = gender as Any?
         } else {
             dictionary["gender"] = nil

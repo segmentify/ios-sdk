@@ -2273,42 +2273,21 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if let brand = brand {
-            eventRequest.brand = brand
-        }
-        if let inStock = inStock {
-            eventRequest.inStock = inStock as? Bool
-        }
-        if let imageXS = imageXS {
-            eventRequest.imageXS = imageXS
-        }
-        if let imageS = imageS {
-            eventRequest.imageS = imageS
-        }
-        if let imageM = imageM {
-            eventRequest.imageM = imageM
-        }
-        if let imageL = imageL {
-            eventRequest.imageL = imageL
-        }
-        if let imageXL = imageXL {
-            eventRequest.imageXL = imageXL
-        }
-        if let gender = gender {
-            eventRequest.gender = gender
-        }
-        if let colors = colors {
-            eventRequest.colors = colors
-        }
-        if let sizes = sizes {
-            eventRequest.sizes = sizes
-        }
-        if let labels = labels {
-            eventRequest.labels = labels
-        }
-        if let noUpdate = noUpdate {
-            eventRequest.noUpdate = noUpdate as? Bool
-        }
+        // Set every optional detail, also to nil: the request is shared, and a
+        // detail left alone would be the previous product's, or for gender the
+        // user's from a user event (SFY-29442).
+        eventRequest.brand = brand
+        eventRequest.inStock = inStock as? Bool
+        eventRequest.imageXS = imageXS
+        eventRequest.imageS = imageS
+        eventRequest.imageM = imageM
+        eventRequest.imageL = imageL
+        eventRequest.imageXL = imageXL
+        eventRequest.gender = gender
+        eventRequest.colors = colors
+        eventRequest.sizes = sizes
+        eventRequest.labels = labels
+        eventRequest.noUpdate = noUpdate as? Bool
         setIDAndSendEventWithCallback(callback: callback)
     }
     
