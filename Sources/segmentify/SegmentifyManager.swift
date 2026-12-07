@@ -1124,25 +1124,17 @@ public class SegmentifyManager : NSObject {
 
     //EVENTS
     //Register Event
-    /// Starts a user event on the shared request. Everything about the user
-    /// is cleared first: each event then sets what it carries, and never
-    /// sends what the event before it left behind, which may be another
-    /// user's (SFY-29151, SFY-29442).
+    /// Starts an event on the shared request: everything that belongs to one
+    /// event is cleared first, so each event sends what its own call sets and
+    /// nothing of the events before it (SFY-28804). See `resetEventFields`
+    /// for what stays.
+    private func beginEvent(_ name: String) {
+        eventRequest.resetEventFields()
+        eventRequest.eventName = name
+    }
+
     private func beginUserEvent() {
-        eventRequest.eventName = SegmentifyManager.userOperationEventName
-        eventRequest.externalId = nil
-        eventRequest.email = nil
-        eventRequest.fullName = nil
-        eventRequest.mobilePhone = nil
-        eventRequest.gender = nil
-        eventRequest.age = nil
-        eventRequest.birthdate = nil
-        eventRequest.memberSince = nil
-        eventRequest.location = nil
-        eventRequest.segments = nil
-        eventRequest.isRegistered = nil
-        eventRequest.isLogin = nil
-        eventRequest.lastSearchDeletedKeywords = nil
+        beginEvent(SegmentifyManager.userOperationEventName)
     }
 
     open func sendUserRegister(segmentifyObject: UserModel) {
@@ -1411,7 +1403,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout Purchase Event
     open func sendPurchase(segmentifyObject : CheckoutModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.checkoutStep = SegmentifyManager.paymentPurchaseStep
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
@@ -1468,7 +1460,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout Payment Event
     open func sendPaymentInformation(segmentifyObject : CheckoutModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.checkoutStep = SegmentifyManager.paymentInformationStep
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
@@ -1511,7 +1503,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout Customer Information Event
     open func sendCustomerInformation(segmentifyObject : CheckoutModel,callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.checkoutStep = SegmentifyManager.customerInformationStep
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
@@ -1555,7 +1547,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout View Basket Event
     open func sendViewBasket(segmentifyObject : CheckoutModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.checkoutStep = SegmentifyManager.viewBasketStep
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
@@ -1603,7 +1595,7 @@ public class SegmentifyManager : NSObject {
     
     //Add or Remove Basket Event
     open func sendAddOrRemoveBasket(segmentifyObject : BasketModel) {
-        eventRequest.eventName = SegmentifyManager.basketOperationsEventName
+        beginEvent(SegmentifyManager.basketOperationsEventName)
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
         
@@ -1664,7 +1656,7 @@ public class SegmentifyManager : NSObject {
     //Product View Event
     @objc open func sendProductView(segmentifyObject : ProductModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
         
-        eventRequest.eventName = SegmentifyManager.productViewEventName
+        beginEvent(SegmentifyManager.productViewEventName)
         eventRequest.instanceId = nil
         eventRequest.interactionId = nil
         
@@ -1766,7 +1758,7 @@ public class SegmentifyManager : NSObject {
     }
 
     @objc open func sendSearchPageView(segmentifyObject : SearchPageModel, callback: @escaping (_ searchResponse : SearchModel) -> Void) {
-        eventRequest.eventName = SegmentifyManager.searchEventName
+        beginEvent(SegmentifyManager.searchEventName)
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
         
@@ -1820,7 +1812,7 @@ public class SegmentifyManager : NSObject {
     }
     
     open func sendFacetedSearchPageView(segmentifyObject : SearchFacetPageModel, callback: @escaping (_ facetedResponse : FacetedResponseModel) -> Void) {
-        eventRequest.eventName = SegmentifyManager.searchEventName
+        beginEvent(SegmentifyManager.searchEventName)
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
         
@@ -1878,7 +1870,7 @@ public class SegmentifyManager : NSObject {
     //Page View Event
     @objc open func sendPageView(segmentifyObject : PageModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
 
-        eventRequest.eventName = SegmentifyManager.pageViewEventName
+        beginEvent(SegmentifyManager.pageViewEventName)
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
         
@@ -1922,7 +1914,7 @@ public class SegmentifyManager : NSObject {
     
     //Custom Event
     @objc open func sendCustomEvent(segmentifyObject : CustomEventModel, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.customEventName
+        beginEvent(SegmentifyManager.customEventName)
         let type = segmentifyObject.type
         guard type != nil else {
             SegmentifyLog.log("Error - you must fill type before accessing sendCustomEvent event method")
@@ -1959,12 +1951,12 @@ public class SegmentifyManager : NSObject {
     }
     
     func sendWidgetView(segmentifyObject: InteractionModel) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.userOperationStep = SegmentifyManager.widgetViewStep
     }
     
     func sendClick(segmentifyObject : InteractionModel) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.userOperationStep = SegmentifyManager.clickStep
     }
     
@@ -2101,7 +2093,7 @@ public class SegmentifyManager : NSObject {
 
     //Checkout Purchase Event
     open func sendPurchase(totalPrice : NSNumber, productList:[Any], orderNo : String?,lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.totalPrice = totalPrice
         eventRequest.products = productList
         eventRequest.checkoutStep = SegmentifyManager.paymentPurchaseStep
@@ -2132,7 +2124,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout Payment Event
     open func sendPaymentInformation(totalPrice : NSNumber, productList : [Any],lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.totalPrice = totalPrice
         eventRequest.checkoutStep = SegmentifyManager.paymentInformationStep
         eventRequest.interactionId = nil
@@ -2159,7 +2151,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout Customer Information Event
     open func sendCustomerInformation(totalPrice : NSNumber, productList : [Any],lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.totalPrice = totalPrice
         eventRequest.products = productList
         eventRequest.checkoutStep = SegmentifyManager.customerInformationStep
@@ -2187,7 +2179,7 @@ public class SegmentifyManager : NSObject {
     
     //Checkout View Basket Event
     open func sendViewBasket(totalPrice : NSNumber, productList : [Any], currency : String?,lang :String?, params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.checkoutEventName
+        beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.totalPrice = totalPrice
         eventRequest.products = productList
         eventRequest.checkoutStep = SegmentifyManager.viewBasketStep
@@ -2223,7 +2215,7 @@ public class SegmentifyManager : NSObject {
             SegmentifyLog.log("Error - basket event not sent: step must be add, remove or clear, but was \"\(basketStep)\"")
             return
         }
-        eventRequest.eventName = SegmentifyManager.basketOperationsEventName
+        beginEvent(SegmentifyManager.basketOperationsEventName)
         eventRequest.basketStep = step
         eventRequest.productID = productID
         eventRequest.quantity = quantity
@@ -2246,7 +2238,7 @@ public class SegmentifyManager : NSObject {
     //Product View Event
     @objc open func sendProductView(productID : String, title : String, category : [String], price : NSNumber, brand : String?, inStock : AnyObject?, url: String, image : String,imageXS: String?, imageS: String?, imageM: String?, imageL: String?, imageXL: String?, gender:String?, colors:[String]?, sizes:[String]?, labels:[String]?,noUpdate:AnyObject? ,lang :String?,  params :[String:AnyObject]?, region :String?,  callback: @escaping (_ recommendation: [RecommendationModel]) -> Void ) {
         
-        eventRequest.eventName = SegmentifyManager.productViewEventName
+        beginEvent(SegmentifyManager.productViewEventName)
         eventRequest.productID = productID
         eventRequest.title = title
         eventRequest.price = price
@@ -2293,7 +2285,7 @@ public class SegmentifyManager : NSObject {
     
     //Page View Event
     @objc open func sendPageView(category : String, subCategory : String?,recommendIds: [String]?, lang: String?, params :[String:AnyObject]? , callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.pageViewEventName
+        beginEvent(SegmentifyManager.pageViewEventName)
         eventRequest.category = category
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
@@ -2330,7 +2322,7 @@ public class SegmentifyManager : NSObject {
     }
     
     open func sendCustomEvent(type : String, params :[String:AnyObject]?, lang : String?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
-        eventRequest.eventName = SegmentifyManager.customEventName
+        beginEvent(SegmentifyManager.customEventName)
         eventRequest.type = type
         
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
@@ -2356,7 +2348,7 @@ public class SegmentifyManager : NSObject {
     }
     
     open func sendImpression(instanceId : String, interactionId : String) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.type = SegmentifyManager.impressionStep
         eventRequest.instanceId = instanceId
         eventRequest.interactionId = interactionId
@@ -2373,7 +2365,7 @@ public class SegmentifyManager : NSObject {
     }
     
     open func sendWidgetView(instanceId : String, interactionId : String) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.type = SegmentifyManager.widgetViewStep
         eventRequest.instanceId = instanceId
         eventRequest.interactionId = interactionId
@@ -2390,7 +2382,7 @@ public class SegmentifyManager : NSObject {
     }
 
     open func sendSearchClickView(instanceId : String, interactionId : String) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.type = SegmentifyManager.searchStep
         eventRequest.instanceId = instanceId
         eventRequest.interactionId = interactionId
@@ -2407,7 +2399,7 @@ public class SegmentifyManager : NSObject {
     }
     
     open func sendClickView(instanceId : String, interactionId : String) {
-        eventRequest.eventName = SegmentifyManager.interactionEventName
+        beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.type = SegmentifyManager.clickStep
         eventRequest.instanceId = instanceId
         eventRequest.interactionId = interactionId
@@ -2444,7 +2436,7 @@ public class SegmentifyManager : NSObject {
             }
         }
         
-        eventRequest.eventName = SegmentifyManager.bannerOperationsEventName
+        beginEvent(SegmentifyManager.bannerOperationsEventName)
         eventRequest.title = segmentifyObject.title
         eventRequest.group = segmentifyObject.group
         eventRequest.order = segmentifyObject.order
@@ -2473,7 +2465,7 @@ public class SegmentifyManager : NSObject {
         }
         
         self.addClickedBanner(banner: segmentifyObject)
-        eventRequest.eventName = SegmentifyManager.bannerOperationsEventName
+        beginEvent(SegmentifyManager.bannerOperationsEventName)
         eventRequest.title = segmentifyObject.title
         eventRequest.group = segmentifyObject.group
         eventRequest.order = segmentifyObject.order
@@ -2501,7 +2493,7 @@ public class SegmentifyManager : NSObject {
             }
         }
         
-        eventRequest.eventName = SegmentifyManager.bannerOperationsEventName
+        beginEvent(SegmentifyManager.bannerOperationsEventName)
 
         setIDAndSendEvent()
     }
@@ -2523,9 +2515,9 @@ public class SegmentifyManager : NSObject {
             }
         }
         
+        beginEvent(SegmentifyManager.internalBannerGroupEventName)
         eventRequest.group = segmentifyObject.group
         eventRequest.banners = bannerArray
-        eventRequest.eventName = SegmentifyManager.internalBannerGroupEventName
         
         setIDAndSendEvent()
     }
@@ -2547,9 +2539,9 @@ public class SegmentifyManager : NSObject {
             }
         }
         
+        beginEvent(SegmentifyManager.internalBannerGroupEventName)
         eventRequest.group = segmentifyObject.group
         eventRequest.banners = bannerArray
-        eventRequest.eventName = SegmentifyManager.internalBannerGroupEventName
         
         setIDAndSendEvent()
     }
@@ -2884,7 +2876,7 @@ public class SegmentifyManager : NSObject {
         type: String? = nil,
         lang: String? = "EN"
     ) {
-        eventRequest.eventName = SegmentifyManager.searchEventName
+        beginEvent(SegmentifyManager.searchEventName)
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
         

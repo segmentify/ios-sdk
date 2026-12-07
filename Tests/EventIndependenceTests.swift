@@ -138,7 +138,7 @@ final class EventIndependenceTests: XCTestCase {
         assertNothingLeaked(into: body("the minimal login", where: named("USER_OPERATIONS", "email", "minimal@example.com")))
     }
 
-    func testAnEventKeepsTheLanguageAndCustomParametersSetForAllEvents() {
+    func testAnEventKeepsTheLanguageSetByAnEarlierEvent() {
         manager.sendPageView(category: "Language Page", subCategory: nil, recommendIds: nil, lang: "TR", params: nil) { _ in }
         _ = body("the page view that sets the language", where: named("PAGE_VIEW", "category", "Language Page"))
 
