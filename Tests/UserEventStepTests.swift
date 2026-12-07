@@ -110,4 +110,29 @@ final class UserEventStepTests: XCTestCase {
             XCTAssertNil(second[field], "the first user's \(field) was sent with the second user's event")
         }
     }
+
+    // MARK: Gender
+
+    func testAUserEventCarriesTheUsersGender() {
+        manager.sendUserUpdate(username: "jane", fullName: nil, email: "gender@example.com", mobilePhone: nil, gender: "female", age: nil, birthdate: nil, isRegistered: nil, isLogin: nil)
+
+        XCTAssertEqual(step(for: "gender@example.com"), "update")
+        XCTAssertEqual(userEvent(for: "gender@example.com")?["gender"] as? String, "female")
+    }
+
+    func testAUsersGenderIsNotSentAsTheGenderOfTheNextProduct() {
+        manager.sendUserUpdate(username: "jane", fullName: nil, email: "shopper@example.com", mobilePhone: nil, gender: "female", age: nil, birthdate: nil, isRegistered: nil, isLogin: nil)
+        XCTAssertEqual(step(for: "shopper@example.com"), "update")
+
+        manager.sendProductView(productID: "unisex-1", title: "Scarf", category: ["Accessories"], price: 10, brand: nil, inStock: nil, url: "https://shop.example/scarf", image: "https://shop.example/scarf.jpg", imageXS: nil, imageS: nil, imageM: nil, imageL: nil, imageXL: nil, gender: nil, colors: nil, sizes: nil, labels: nil, noUpdate: nil, lang: nil, params: nil, region: nil) { _ in }
+
+        waitUntil("the product view") { self.productView("unisex-1") != nil }
+        XCTAssertNil(productView("unisex-1")?["gender"], "the user's gender was sent as the product's gender")
+    }
+
+    private func productView(_ productId: String) -> [String: Any]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return bodies.first { $0["name"] as? String == "PRODUCT_VIEW" && $0["productId"] as? String == productId }
+    }
 }
