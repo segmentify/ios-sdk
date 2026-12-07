@@ -143,6 +143,79 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
     }
     
     
+    /// Clears everything that belongs to one event (SFY-28804).
+    ///
+    /// What an app sets once for all events stays: the user and session ids,
+    /// language, currency, region, test mode and the custom parameters
+    /// (`extra`), as do the device and configuration values.
+    func resetEventFields() {
+        eventName = nil
+        type = nil
+        params = nil
+        instanceId = nil
+        interactionId = nil
+        pageUrl = nil
+        // page
+        category = nil
+        categories = nil
+        subCategory = nil
+        recommendIds = nil
+        // product
+        productID = nil
+        title = nil
+        brand = nil
+        price = nil
+        oldPrice = nil
+        inStock = nil
+        image = nil
+        imageXS = nil
+        imageS = nil
+        imageM = nil
+        imageL = nil
+        imageXL = nil
+        url = nil
+        mUrl = nil
+        colors = nil
+        sizes = nil
+        labels = nil
+        noUpdate = nil
+        // basket and checkout
+        basketStep = nil
+        quantity = nil
+        checkoutStep = nil
+        totalPrice = nil
+        orderNo = nil
+        products = nil
+        // user
+        userOperationStep = nil
+        externalId = nil
+        email = nil
+        fullName = nil
+        mobilePhone = nil
+        gender = nil
+        age = nil
+        birthdate = nil
+        memberSince = nil
+        location = nil
+        segments = nil
+        isRegistered = nil
+        isLogin = nil
+        lastSearchDeletedKeywords = nil
+        // search
+        query = nil
+        trigger = nil
+        ordering = nil
+        filters = nil
+        // banners
+        activeBanners = nil
+        group = nil
+        banners = nil
+        order = nil
+        urls = nil
+        label = nil
+        userTraitsProperties = nil
+    }
+
     func clearVariables(){
         self.category = nil
         self.categories = nil
@@ -340,7 +413,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["currency"] = nil
         }
 
-        if (self.eventName == "CHECKOUT" && self.basketStep != nil) || self.eventName == "BASKET_OPERATIONS" {
+        if self.eventName == "BASKET_OPERATIONS" {
             dictionary["quantity"] = quantity as Any?
         } else {
             dictionary["quantity"] = nil
@@ -422,7 +495,9 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["step"] = self.basketStep
         }
 
-        if self.eventName == "CHECKOUT" && basketStep != nil {
+        // Not tied to basketStep: that is a basket event's field, and a checkout
+        // only had one when a basket event had been sent before it (SFY-28804).
+        if self.eventName == "CHECKOUT" {
             dictionary["orderNo"] = orderNo
         } else {
             dictionary["orderNo"] = nil
