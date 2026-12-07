@@ -1124,11 +1124,25 @@ public class SegmentifyManager : NSObject {
 
     //EVENTS
     //Register Event
-    /// Starts a user event on the shared request. The birth date is cleared:
-    /// only register and update carry one, and never a previous user's.
+    /// Starts a user event on the shared request. Everything about the user
+    /// is cleared first: each event then sets what it carries, and never
+    /// sends what the event before it left behind, which may be another
+    /// user's (SFY-29151, SFY-29442).
     private func beginUserEvent() {
         eventRequest.eventName = SegmentifyManager.userOperationEventName
+        eventRequest.externalId = nil
+        eventRequest.email = nil
+        eventRequest.fullName = nil
+        eventRequest.mobilePhone = nil
+        eventRequest.gender = nil
+        eventRequest.age = nil
         eventRequest.birthdate = nil
+        eventRequest.memberSince = nil
+        eventRequest.location = nil
+        eventRequest.segments = nil
+        eventRequest.isRegistered = nil
+        eventRequest.isLogin = nil
+        eventRequest.lastSearchDeletedKeywords = nil
     }
 
     open func sendUserRegister(segmentifyObject: UserModel) {
@@ -1165,6 +1179,18 @@ public class SegmentifyManager : NSObject {
         if segmentifyObject.currency != nil {
             eventRequest.currency = segmentifyObject.currency
         }
+
+        // The same fields as sendUserUpdate(segmentifyObject:). Without them
+        // the event carried no user, or the one of the event before (SFY-29442).
+        eventRequest.externalId = username
+        eventRequest.email = email
+        eventRequest.fullName = segmentifyObject.fullName
+        eventRequest.mobilePhone = segmentifyObject.mobilePhone
+        eventRequest.gender = segmentifyObject.gender
+        eventRequest.age = segmentifyObject.age
+        eventRequest.memberSince = segmentifyObject.memberSince
+        eventRequest.location = segmentifyObject.location
+        eventRequest.segments = segmentifyObject.segments
 
         setIDAndSendEvent()
     }
@@ -1946,7 +1972,7 @@ public class SegmentifyManager : NSObject {
     //Register Event
     open func sendUserRegister(username : String?, fullName : String?, email : String?, mobilePhone : String?, gender : String?, age : String?, birthdate : String?) {
         beginUserEvent()
-        eventRequest.userOperationStep = SegmentifyManager.updateUserStep
+        eventRequest.userOperationStep = SegmentifyManager.registerStep
         
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
@@ -2007,7 +2033,7 @@ public class SegmentifyManager : NSObject {
     //Logout Event
     open func sendUserLogout(username: String?, email: String?) {
         beginUserEvent()
-        eventRequest.userOperationStep = SegmentifyManager.signInStep
+        eventRequest.userOperationStep = SegmentifyManager.logoutStep
         
         eventRequest.interactionId = nil
         eventRequest.instanceId = nil
@@ -2247,42 +2273,21 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if let brand = brand {
-            eventRequest.brand = brand
-        }
-        if let inStock = inStock {
-            eventRequest.inStock = inStock as? Bool
-        }
-        if let imageXS = imageXS {
-            eventRequest.imageXS = imageXS
-        }
-        if let imageS = imageS {
-            eventRequest.imageS = imageS
-        }
-        if let imageM = imageM {
-            eventRequest.imageM = imageM
-        }
-        if let imageL = imageL {
-            eventRequest.imageL = imageL
-        }
-        if let imageXL = imageXL {
-            eventRequest.imageXL = imageXL
-        }
-        if let gender = gender {
-            eventRequest.gender = gender
-        }
-        if let colors = colors {
-            eventRequest.colors = colors
-        }
-        if let sizes = sizes {
-            eventRequest.sizes = sizes
-        }
-        if let labels = labels {
-            eventRequest.labels = labels
-        }
-        if let noUpdate = noUpdate {
-            eventRequest.noUpdate = noUpdate as? Bool
-        }
+        // Set every optional detail, also to nil: the request is shared, and a
+        // detail left alone would be the previous product's, or for gender the
+        // user's from a user event (SFY-29442).
+        eventRequest.brand = brand
+        eventRequest.inStock = inStock as? Bool
+        eventRequest.imageXS = imageXS
+        eventRequest.imageS = imageS
+        eventRequest.imageM = imageM
+        eventRequest.imageL = imageL
+        eventRequest.imageXL = imageXL
+        eventRequest.gender = gender
+        eventRequest.colors = colors
+        eventRequest.sizes = sizes
+        eventRequest.labels = labels
+        eventRequest.noUpdate = noUpdate as? Bool
         setIDAndSendEventWithCallback(callback: callback)
     }
     
