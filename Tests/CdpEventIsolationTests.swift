@@ -30,12 +30,16 @@ final class CdpEventIsolationTests: XCTestCase {
             return (response, data)
         }
 
+        let before = manager.testingCurrentRequestDictionary()
+
         manager.loginUser(["email": "user@example.com"])
 
         wait(for: [dispatched], timeout: 15)
 
+        // Compared with what was there before: the shared request can hold the
+        // event of an earlier test class.
         let sharedRequest = manager.testingCurrentRequestDictionary()
-        XCTAssertNil(sharedRequest["name"], "CDP event must not set the shared request event name")
+        XCTAssertEqual(sharedRequest["name"] as? String, before["name"] as? String, "CDP event must not set the shared request event name")
         XCTAssertNil(sharedRequest["properties"], "CDP payload must not leak into the shared request")
     }
 
@@ -49,11 +53,13 @@ final class CdpEventIsolationTests: XCTestCase {
             return (response, data)
         }
 
+        let before = manager.testingCurrentRequestDictionary()
+
         manager.subscribeUser(.email(email: "user@example.com", purpose: "marketing"))
 
         wait(for: [dispatched], timeout: 15)
 
         let sharedRequest = manager.testingCurrentRequestDictionary()
-        XCTAssertNil(sharedRequest["name"])
+        XCTAssertEqual(sharedRequest["name"] as? String, before["name"] as? String)
     }
 }
