@@ -9,6 +9,12 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
     static let timeoutInterval = 10
     static let baseUrl = "/add/events/v1.json?apiKey="
     static let successStatusCode = "SUCCESS"
+
+    /// Waits before each retry of an event; the count is the number of retries.
+    /// They grow so that a server in trouble is not asked again at once.
+    static let defaultEventRetryDelays: [TimeInterval] = [0.5, 1.5, 4.5]
+    /// Replaced in tests.
+    static var eventRetryDelays: [TimeInterval] = defaultEventRetryDelays
     
     static let sharedInstance : SegmentifyConnectionManager = {
         let shareManager = SegmentifyConnectionManager()
