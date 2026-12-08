@@ -45,12 +45,15 @@ enum SegmentifyTestSupport {
         )
         _ = SegmentifyManager.logStatus(isVisible: false)
         SegmentifyConnectionManager.testing_protocolClasses = [MockURLProtocol.self]
+        // The production number of retries, without the seconds of waiting.
+        SegmentifyConnectionManager.eventRetryDelays = SegmentifyConnectionManager.defaultEventRetryDelays.map { _ in 0.01 }
         SegmentifyManager.sharedManager().testingPrepareNetworkSession()
     }
 
     static func resetTestNetworking() {
         SegmentifyManager.sharedManager().testingClearNetworkSession()
         SegmentifyConnectionManager.resetTestingURLSession()
+        SegmentifyConnectionManager.eventRetryDelays = SegmentifyConnectionManager.defaultEventRetryDelays
     }
 
     static func emptyEventResponse() throws -> Data {
