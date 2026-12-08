@@ -504,20 +504,11 @@ public class SegmentifyManager : NSObject {
                     }
                     self.recommendationArray = recommendedProducts
                     
-                    guard let notificationTitle = self.params!["notificationTitle"] as? String else {
-                        self.logResponseProblem("params['notificationTitle'] is not valid")
-                        continue
-                    }
-                    
-                    guard let staticItems = self.params!["staticItems"] as? String else {
-                        self.logResponseProblem("params['dynamicItems'] or params['staticItems'] is not valid")
-                        continue
-                    }
-                    
-                    guard let staticItemsDic = SegmentifyTools.convertStringToDictionary(text: staticItems) else {
-                        self.logResponseProblem("cannot convert string to json")
-                        continue
-                    }
+                    // A recommendation can do without a title and without static
+                    // items; leaving one out must not drop its products.
+                    let notificationTitle = self.params!["notificationTitle"] as? String ?? ""
+                    let staticItemsDic = (self.params!["staticItems"] as? String)
+                        .flatMap { SegmentifyTools.convertStringToDictionary(text: $0) } ?? []
 
                     var insId : String = String()
                     var interId : String = String()
