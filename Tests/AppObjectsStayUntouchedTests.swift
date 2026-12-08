@@ -66,7 +66,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
         return find() ?? [:]
     }
 
-    private func banner(_ title: String) -> BannerOperationsModel {
+    private func makeBanner(_ title: String) -> BannerOperationsModel {
         let banner = BannerOperationsModel()
         banner.title = title
         banner.group = "hero"
@@ -77,7 +77,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
     // MARK: Banner events
 
     func testOneBannerObjectUsedForAnImpressionAndThenAClickSendsAClick() {
-        let banner = banner("Reused")
+        let banner = makeBanner("Reused")
 
         manager.sendBannerImpressionEvent(segmentifyObject: banner)
         _ = bannerEvents(titled: "Reused", count: 1)
@@ -88,9 +88,9 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
     }
 
     func testBannerEventsLeaveTheAppsObjectAsItWas() {
-        let impression = banner("Impression")
-        let click = banner("Click")
-        let update = banner("Update")
+        let impression = makeBanner("Impression")
+        let click = makeBanner("Click")
+        let update = makeBanner("Update")
 
         manager.sendBannerImpressionEvent(segmentifyObject: impression)
         manager.sendBannerClickEvent(segmentifyObject: click)
@@ -106,7 +106,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
 
     /// Unchanged behaviour: a type the app sets itself is the one that is sent.
     func testATypeTheAppSetOnItsBannerIsSent() {
-        let banner = banner("Own Type")
+        let banner = makeBanner("Own Type")
         banner.type = "own-type"
 
         manager.sendBannerImpressionEvent(segmentifyObject: banner)
@@ -116,7 +116,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
 
     // MARK: Push subscription
 
-    private func notification() -> NotificationModel {
+    private func makeNotification() -> NotificationModel {
         let notification = NotificationModel()
         notification.type = .PERMISSION_INFO
         notification.deviceToken = "device-token"
@@ -124,7 +124,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
     }
 
     func testTheSubscriptionLeavesTheAppsObjectAsItWas() {
-        let notification = notification()
+        let notification = makeNotification()
         XCTAssertNil(notification.userId, "first launch: no user id is known yet")
 
         manager.sendNotification(segmentifyObject: notification)
@@ -134,7 +134,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
     }
 
     func testASubscriptionThatWaitedForTheUserIdCarriesWhatItHeldWhenTheAppSentIt() {
-        let notification = notification()
+        let notification = makeNotification()
 
         manager.sendNotification(segmentifyObject: notification)
         // The app reuses its object while the SDK is still fetching the user id.
@@ -145,7 +145,7 @@ final class AppObjectsStayUntouchedTests: XCTestCase {
 
     func testASubscriptionWithAKnownUserIdIsSentWithIt() {
         UserDefaults.standard.set("stored-user", forKey: "SEGMENTIFY_USER_ID")
-        let notification = notification()
+        let notification = makeNotification()
         notification.userId = nil
 
         manager.sendNotification(segmentifyObject: notification)
