@@ -137,4 +137,57 @@ final class RecommendationResponseHandlingTests: XCTestCase {
 
         wait(for: [called], timeout: 15)
     }
+
+    // Review finding 7: a recommendation was dropped when the answer left out a
+    // field the SDK can do without. The Android SDK accepts both.
+
+    private func recommendation(without field: String) -> [String: Any] {
+        var item = recommendation(dynamicItems: dynamicItems(itemCount: ""))
+        var params = item["params"] as? [String: Any] ?? [:]
+        params.removeValue(forKey: field)
+        item["params"] = params
+        return item
+    }
+
+    func testARecommendationWithoutATitleIsKept() {
+        serve(["statusCode": "SUCCESS", "responses": [[recommendation(without: "notificationTitle")]]], to: "PAGE_VIEW")
+
+        let recommendations = pageViewRecommendations()
+
+        XCTAssertEqual(recommendations?.count, 1)
+        XCTAssertEqual(recommendations?.first?.products?.compactMap { $0.productId }, ["p1", "p2", "p3"])
+        XCTAssertEqual(recommendations?.first?.notificationTitle, "")
+        XCTAssertEqual(recommendations?.first?.instanceId, "scn_1")
+    }
+
+    func testARecommendationWithoutATitleCanBeCopied() {
+        serve(["statusCode": "SUCCESS", "responses": [[recommendation(without: "notificationTitle")]]], to: "PAGE_VIEW")
+
+        let copy = pageViewRecommendations()?.first?.copy() as? RecommendationModel
+
+        XCTAssertEqual(copy?.products?.count, 3)
+    }
+
+    func testARecommendationWithoutStaticItemsIsKept() {
+        serve(["statusCode": "SUCCESS", "responses": [[recommendation(without: "staticItems")]]], to: "PAGE_VIEW")
+
+        let recommendations = pageViewRecommendations()
+
+        XCTAssertEqual(recommendations?.count, 1)
+        XCTAssertEqual(recommendations?.first?.products?.compactMap { $0.productId }, ["p1", "p2", "p3"])
+        XCTAssertEqual(recommendations?.first?.notificationTitle, "For you")
+    }
+
+    func testARecommendationAfterOneWithoutATitleIsKeptToo() {
+        var second = recommendation(dynamicItems: dynamicItems(itemCount: ""))
+        var params = second["params"] as? [String: Any] ?? [:]
+        params["instanceId"] = "scn_2"
+        params["notificationTitle"] = "Second"
+        second["params"] = params
+        serve(["statusCode": "SUCCESS", "responses": [[recommendation(without: "notificationTitle"), second]]], to: "PAGE_VIEW")
+
+        let recommendations = pageViewRecommendations()
+
+        XCTAssertEqual(recommendations?.compactMap { $0.instanceId }, ["scn_1", "scn_2"])
+    }
 }
