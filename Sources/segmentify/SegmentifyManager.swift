@@ -1025,26 +1025,46 @@ public class SegmentifyManager : NSObject {
         // On first launch there is no user id yet: the subscription waits for the
         // key request so that it carries one (SFY-28780). If no id can be
         // obtained it is sent without one, as before.
-        if segmentifyObject.userId == nil {
+        //
+        // What is sent is read from the app's object now: the object is not
+        // written to, and what the app does with it while the request waits
+        // does not change the subscription (SFY-28804).
+        guard var subscription = SegmentifyManager.pushPayload(of: segmentifyObject) else {
+            SegmentifyLog.log("Error - the notification could not be written as JSON")
+            return
+        }
+        if subscription["userId"] == nil {
             if let stored = UserDefaults.standard.string(forKey: "SEGMENTIFY_USER_ID") {
-                segmentifyObject.userId = stored
+                subscription["userId"] = stored
             } else {
+                let waiting = subscription
                 let sendWithStoredUserId = {
-                    segmentifyObject.userId = UserDefaults.standard.string(forKey: "SEGMENTIFY_USER_ID")
-                    self.postSubscription(segmentifyObject)
+                    var ready = waiting
+                    if let stored = UserDefaults.standard.string(forKey: "SEGMENTIFY_USER_ID") {
+                        ready["userId"] = stored
+                    }
+                    self.postSubscription(ready)
                 }
                 getUserIdAndSessionIdRequest(success: sendWithStoredUserId, failure: sendWithStoredUserId)
                 return
             }
         }
-        postSubscription(segmentifyObject)
+        postSubscription(subscription)
     }
 
-    private func postSubscription(_ segmentifyObject: NotificationModel) {
+    /// The JSON a notification is sent as, read from the app's object once.
+    static func pushPayload(of notification: NotificationModel) -> [String: Any]? {
+        guard let data = try? JSONEncoder().encode(notification) else {
+            return nil
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private func postSubscription(_ subscription: [String: Any]) {
         guard var request = pushRequest(path: "/native/subscription/push") else {
             return
         }
-        request.httpBody = try? JSONEncoder().encode(segmentifyObject)
+        request.httpBody = try? JSONSerialization.data(withJSONObject: subscription, options: [])
         
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             guard let _ = data, error == nil else {
@@ -2423,68 +2443,23 @@ public class SegmentifyManager : NSObject {
     
     //Banner Impression Event
     open func sendBannerImpressionEvent(segmentifyObject : BannerOperationsModel) {
-        
-        if segmentifyObject.type == nil {
-            segmentifyObject.type = SegmentifyManager.bannerImpressionStep
-        }
-        
-        if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
-            eventRequest.userID = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
-        } else {
-            if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
-                self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
-            }
-        }
-        
-        beginEvent(SegmentifyManager.bannerOperationsEventName)
-        eventRequest.title = segmentifyObject.title
-        eventRequest.group = segmentifyObject.group
-        eventRequest.order = segmentifyObject.order
-        eventRequest.productID = segmentifyObject.productId
-        eventRequest.categories = segmentifyObject.category
-        eventRequest.brand = segmentifyObject.brand
-        eventRequest.label = segmentifyObject.label
-        eventRequest.type = segmentifyObject.type
-
-        setIDAndSendEvent()
+        sendBannerOperation(segmentifyObject, step: SegmentifyManager.bannerImpressionStep)
     }
-    
+
     //Banner Click Event
     open func sendBannerClickEvent(segmentifyObject : BannerOperationsModel) {
-        
-        if segmentifyObject.type == nil {
-            segmentifyObject.type = SegmentifyManager.bannerClickStep
-        }
-        
-        if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
-            eventRequest.userID = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
-        } else {
-            if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
-                self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
-            }
-        }
-        
         self.addClickedBanner(banner: segmentifyObject)
-        beginEvent(SegmentifyManager.bannerOperationsEventName)
-        eventRequest.title = segmentifyObject.title
-        eventRequest.group = segmentifyObject.group
-        eventRequest.order = segmentifyObject.order
-        eventRequest.productID = segmentifyObject.productId
-        eventRequest.categories = segmentifyObject.category
-        eventRequest.brand = segmentifyObject.brand
-        eventRequest.label = segmentifyObject.label
-        eventRequest.type = segmentifyObject.type
-        
-        setIDAndSendEvent()
+        sendBannerOperation(segmentifyObject, step: SegmentifyManager.bannerClickStep)
     }
-    
+
     //Banner Update Event
     open func sendBannerUpdateEvent(segmentifyObject : BannerOperationsModel) {
-        
-        if segmentifyObject.type == nil {
-            segmentifyObject.type = SegmentifyManager.bannerUpdateStep
-        }
-        
+        sendBannerOperation(segmentifyObject, step: SegmentifyManager.bannerUpdateStep)
+    }
+
+    /// One banner event. `step` is its type unless the app set one on its
+    /// object; the app's object is read and never written to.
+    private func sendBannerOperation(_ banner: BannerOperationsModel, step: String) {
         if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
             eventRequest.userID = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
         } else {
@@ -2492,12 +2467,20 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        
+
         beginEvent(SegmentifyManager.bannerOperationsEventName)
+        eventRequest.title = banner.title
+        eventRequest.group = banner.group
+        eventRequest.order = banner.order
+        eventRequest.productID = banner.productId
+        eventRequest.categories = banner.category
+        eventRequest.brand = banner.brand
+        eventRequest.label = banner.label
+        eventRequest.type = banner.type ?? step
 
         setIDAndSendEvent()
     }
-    
+
     //Banner GroupView Event
     open func sendBannerGroupViewEvent(segmentifyObject : BannerGroupViewModel) {
         
