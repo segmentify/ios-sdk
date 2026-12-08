@@ -71,6 +71,22 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         testing_protocolClasses = nil
     }
 
+    /// A task on `session`, or nil when `session` is no longer the SDK's
+    /// session. A task cannot be created on an invalidated session, and a
+    /// retry must not move to the session that replaced it.
+    static func dataTask(
+        on session: URLSession,
+        with request: URLRequest,
+        completionHandler: @escaping (Data?, URLResponse?, Error?) -> Void
+    ) -> URLSessionDataTask? {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        guard session === self.session else {
+            return nil
+        }
+        return session.dataTask(with: request, completionHandler: completionHandler)
+    }
+
     /// Only tests change the protocol classes: requests still running on the
     /// old session are cancelled, so they cannot reach the next test's mock.
     private static func replaceSession() {
@@ -90,7 +106,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         SegmentifyUserAgent.apply(to: &request)
         log("Request to : \(url)")
         let dataTask = SegmentifyConnectionManager.urlSession.dataTask(with: request) {data, response, error in
-            debugPrint("Server responded. Error  : \(String(describing: error))")
+            self.log("Server responded. Error  : \(String(describing: error))")
         }
         dataTask.resume()
     }
@@ -141,9 +157,44 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
             log("Request to \(url)")
         }
 
-        let dataTask = SegmentifyConnectionManager.urlSession.dataTask(with: request) { data, response, connectionError in
+        perform(request, on: SegmentifyConnectionManager.urlSession, attempt: 1, success: success, fail: fail)
+    }
+
+    /// One attempt at an event request, and the retries after it.
+    ///
+    /// The request is the one built for the first attempt, body included, so
+    /// every retry sends the same event. Retries stay on the session the first
+    /// attempt used; when that session has been replaced the event is given up.
+    private func perform(
+        _ request: URLRequest,
+        on session: URLSession,
+        attempt: Int,
+        success: @escaping (_ response: [String:AnyObject]) -> Void,
+        fail: @escaping (_ error: Error) -> Void
+    ) {
+        func retryOrFail(_ error: Error) {
+            let delays = SegmentifyConnectionManager.eventRetryDelays
+            guard attempt <= delays.count else {
+                fail(error)
+                return
+            }
+            let delay = delays[attempt - 1]
+            self.log("Request failed : \(error). Retrying in \(delay) s (\(attempt) of \(delays.count))")
+            // Default QoS: utility work can be held back for seconds on a busy device.
+            DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                self.perform(request, on: session, attempt: attempt + 1, success: success, fail: fail)
+            }
+        }
+
+        let dataTask = SegmentifyConnectionManager.dataTask(on: session, with: request) { data, response, connectionError in
             if let connectionError = connectionError {
-                fail(connectionError)
+                // A cancelled request was stopped on purpose; anything else
+                // means the request got no answer: no connection, a timeout.
+                if (connectionError as? URLError)?.code == .cancelled {
+                    fail(connectionError)
+                } else {
+                    retryOrFail(connectionError)
+                }
                 return
             }
             guard let remoteResponse = response as? HTTPURLResponse else {
@@ -152,7 +203,12 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
             }
             guard (200...299).contains(remoteResponse.statusCode) else {
                 let body = data.flatMap { String(data: $0, encoding: .utf8) }
-                fail(SegmentifyNetworkError.httpStatus(remoteResponse.statusCode, body: (body?.isEmpty ?? true) ? nil : body))
+                let error = SegmentifyNetworkError.httpStatus(remoteResponse.statusCode, body: (body?.isEmpty ?? true) ? nil : body)
+                if SegmentifyConnectionManager.isWorthAskingAgain(httpStatus: remoteResponse.statusCode) {
+                    retryOrFail(error)
+                } else {
+                    fail(error)
+                }
                 return
             }
 
@@ -161,7 +217,8 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
             } as? [String:AnyObject]
             self.log("Server response code : \(remoteResponse.statusCode), response : \(String(describing: jsonObject))")
 
-            // The backend answers 200 even when it refuses an event.
+            // The backend answers 200 even when it refuses an event; asking
+            // again would get the same answer, so this is not retried.
             if let statusCode = jsonObject?["statusCode"] as? String, statusCode != SegmentifyConnectionManager.successStatusCode {
                 fail(SegmentifyNetworkError.rejected(statusCode: statusCode))
                 return
@@ -171,7 +228,18 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
                 success(jsonObject ?? [:])
             }
         }
+        guard let dataTask = dataTask else {
+            fail(URLError(.cancelled))
+            return
+        }
         dataTask.resume()
+    }
+
+    /// The server could not handle the request right now: its own errors (5xx),
+    /// a timeout (408) or too many requests (429). Any other 4xx says the
+    /// request itself is wrong, and the same request would be refused again.
+    static func isWorthAskingAgain(httpStatus: Int) -> Bool {
+        httpStatus >= 500 || httpStatus == 408 || httpStatus == 429
     }
 
     private func log(_ message: @autoclosure () -> String) {
