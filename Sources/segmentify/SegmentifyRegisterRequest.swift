@@ -12,8 +12,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
     var method = "POST"
     var subdomain = ""
     var dataCenterUrl:String = ""
-    var apiKey:String?
-    var authHeader:String?
+    var apiKey:String = ""
     
     var segmentifyObj:SegmentifyObject?
     
@@ -135,7 +134,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
     
     init(withDictionary dictionary: Dictionary<AnyHashable, Any>) {
         self.token = dictionary["token"] as? String
-        self.apiKey = dictionary["apiKey"] as? String
+        self.apiKey = (dictionary["apiKey"] as? String)!
         self.os = dictionary["os"] as? String
         self.osVersion = dictionary["osVersion"] as? String
         self.deviceType = dictionary["deviceType"] as? String

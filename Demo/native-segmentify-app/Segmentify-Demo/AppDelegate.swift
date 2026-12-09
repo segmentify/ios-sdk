@@ -148,9 +148,7 @@ extension AppDelegate : UNUserNotificationCenterDelegate {
 /// environment variable in the scheme (Edit Scheme > Run > Arguments) or in a gitignored
 /// Secrets.plist in the app target. See Demo/README.md and Demo/Secrets.example.plist.
 enum DemoEnvironment {
-    static var authHeader: String? { value("SEGMENTIFY_AUTH_HEADER") }
-    /// With an auth header and no explicit API key, no apiKey is sent.
-    static var apiKey: String? { value("SEGMENTIFY_API_KEY") ?? (authHeader == nil ? "3c9e211a-d049-43d5-aa4a-f98b7e66e482" : nil) }
+    static var apiKey: String { value("SEGMENTIFY_API_KEY") ?? "3c9e211a-d049-43d5-aa4a-f98b7e66e482" }
     static var dataCenterUrl: String { value("SEGMENTIFY_DATA_CENTER_URL") ?? "https://gandalf-qa.segmentify.com" }
     static var pushDataCenterUrl: String { value("SEGMENTIFY_PUSH_DATA_CENTER_URL") ?? "https://gimli-qa.segmentify.com" }
     static var subDomain: String { value("SEGMENTIFY_SUB_DOMAIN") ?? "demosfy.com" }
@@ -159,8 +157,7 @@ enum DemoEnvironment {
         SegmentifyManager.setConfig(
             apiKey: apiKey,
             dataCenterUrl: dataCenterUrl,
-            subDomain: subDomain,
-            authHeader: authHeader
+            subDomain: subDomain
         )
         SegmentifyManager.setPushConfig(dataCenterUrlPush: pushDataCenterUrl)
     }

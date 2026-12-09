@@ -7,7 +7,7 @@ import Foundation
 class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
     
     static let timeoutInterval = 10
-    static let baseUrl = "/add/events/v1.json"
+    static let baseUrl = "/add/events/v1.json?apiKey="
     
     static let sharedInstance : SegmentifyConnectionManager = {
         let shareManager = SegmentifyConnectionManager()
@@ -76,9 +76,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
     func request<R: SegmentifyRequestProtocol>(requestModel: R, success: @escaping (_ response: [String:AnyObject]) -> Void, failure: @escaping (_ error: Error) -> Void) {
         
         var url: URL?
-        url = SegmentifyAuth.url("\(requestModel.dataCenterUrl)\(SegmentifyConnectionManager.baseUrl)",
-                                 apiKey: requestModel.apiKey,
-                                 authorization: requestModel.authHeader)
+        url = URL.init(string: "\(requestModel.dataCenterUrl)\(SegmentifyConnectionManager.baseUrl)\(requestModel.apiKey)")
         
         if SegmentifyManager.logStatus == true {
             print("URL : \(String(describing: url!))")
@@ -89,15 +87,9 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(requestModel.subdomain, forHTTPHeaderField: "Origin")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let authHeader = requestModel.authHeader {
-            request.setValue(authHeader, forHTTPHeaderField: "Authorization")
-        }
         request.timeoutInterval = TimeInterval(SegmentifyConnectionManager.timeoutInterval)
         if SegmentifyManager.logStatus == true {
-            // Never log the configured credential
-            var headers = request.allHTTPHeaderFields ?? [:]
-            if headers["Authorization"] != nil { headers["Authorization"] = "<redacted>" }
-            print("request header : \(headers)")
+            print("request header : \(String(describing: (request.allHTTPHeaderFields)!))")
         }
         
         if (requestModel.method == "POST" || requestModel.method == "PUT") {
