@@ -1,3 +1,4 @@
+import DemoKit
 import SwiftUI
 
 /// What the SDK was asked to do and what it answered, for a tester without a proxy.
