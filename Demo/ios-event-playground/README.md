@@ -26,6 +26,10 @@ These are production endpoints: what the app sends is real traffic on that accou
 
 Push still uses the Firebase project and bundle id of `Demo/native-push-app` (`GoogleService-Info.plist`), which belongs to another account; push for the playground account is not set up yet.
 
+## Shop
+
+Home, category, product, basket, checkout and order placed. Products come from recommendation responses (the SDK has no call that lists a catalog), so a screen whose page has no active campaign on the account says so and stays empty. Each step sends the events of the shared screen list; nothing is asked for and nothing is charged at checkout.
+
 ## Developer drawer
 
 The "Developer" button opens what a tester needs without a proxy:

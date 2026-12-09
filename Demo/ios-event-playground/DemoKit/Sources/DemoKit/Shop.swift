@@ -25,7 +25,17 @@ public struct Product: Identifiable, Hashable {
     /// Nil without a product id: nothing could be done with it. A product
     /// without a name is shown by its id.
     public static func recommended(id: String?, name: String?, price: Double?, images: [String?], categories: [String], url: String?) -> Product? {
-        nil
+        guard let id = filled(id) else {
+            return nil
+        }
+        return Product(
+            id: id,
+            name: filled(name) ?? id,
+            price: price ?? 0,
+            image: images.compactMap(filled).first,
+            categories: categories,
+            url: filled(url)
+        )
     }
 }
 
@@ -48,8 +58,19 @@ public struct ProductRow: Hashable {
     /// The row of one recommendation; nil when it has no products. A blank
     /// title becomes "Recommended", a blank campaign id none.
     public static func recommended(title: String?, instanceId: String?, actionId: String?, products: [Product]) -> ProductRow? {
-        nil
+        guard !products.isEmpty else {
+            return nil
+        }
+        return ProductRow(title: filled(title) ?? "Recommended", instanceId: filled(instanceId), actionId: filled(actionId), products: products)
     }
+}
+
+/// The text, or nil when it is missing or blank.
+private func filled(_ text: String?) -> String? {
+    guard let text = text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return nil
+    }
+    return text
 }
 
 public struct BasketLine: Identifiable, Hashable {
@@ -73,13 +94,26 @@ public final class Basket: ObservableObject {
     public var count: Int { lines.reduce(0) { $0 + $1.quantity } }
 
     /// One more of `product`; a product that is already in the basket keeps its line.
-    public func add(_ product: Product) {}
+    public func add(_ product: Product) {
+        if let index = lines.firstIndex(where: { $0.product.id == product.id }) {
+            lines[index].quantity += 1
+        } else {
+            lines.append(BasketLine(product: product, quantity: 1))
+        }
+    }
 
     /// Takes the whole line out and returns it; nil when the product is not in the basket.
     @discardableResult
-    public func remove(_ productId: String) -> BasketLine? { nil }
+    public func remove(_ productId: String) -> BasketLine? {
+        guard let index = lines.firstIndex(where: { $0.product.id == productId }) else {
+            return nil
+        }
+        return lines.remove(at: index)
+    }
 
-    public func clear() {}
+    public func clear() {
+        lines.removeAll()
+    }
 }
 
 /// What the shop tells Segmentify, by the events' shared names. The app's
@@ -122,28 +156,75 @@ public final class Shop {
     }
 
     /// A page was opened; `onRows` gets its recommendation rows.
-    public func openPage(_ category: String, subCategory: String? = nil, onRows: @escaping ([ProductRow]) -> Void) {}
+    public func openPage(_ category: String, subCategory: String? = nil, onRows: @escaping ([ProductRow]) -> Void) {
+        events.pageView(category: category, subCategory: subCategory, onRows: fresh(onRows))
+    }
+
+    /// `onRows`, for rows that count as not seen yet: a page that answers again shows its rows anew.
+    private func fresh(_ onRows: @escaping ([ProductRow]) -> Void) -> ([ProductRow]) -> Void {
+        { [weak self] rows in
+            self?.seen.subtract(rows)
+            onRows(rows)
+        }
+    }
 
     /// A row came into view. Reported once per answer of its page: a row in a
     /// scrolling list comes into view again whenever it is scrolled back to.
-    public func rowShown(_ row: ProductRow) {}
+    public func rowShown(_ row: ProductRow) {
+        if row.instanceId != nil, seen.insert(row).inserted {
+            events.widgetView(row)
+        }
+    }
 
     /// A product was opened; `from` is the row it was tapped in, if any.
-    public func openProduct(_ product: Product, from: ProductRow?, onRows: @escaping ([ProductRow]) -> Void) {}
+    public func openProduct(_ product: Product, from: ProductRow?, onRows: @escaping ([ProductRow]) -> Void) {
+        if let row = from, row.instanceId != nil {
+            events.click(row, product: product)
+        }
+        events.productView(product, onRows: fresh(onRows))
+    }
 
-    public func addToBasket(_ product: Product) {}
+    public func addToBasket(_ product: Product) {
+        basket.add(product)
+        events.basketAdd(product, quantity: 1)
+    }
 
-    public func removeFromBasket(_ productId: String) {}
+    public func removeFromBasket(_ productId: String) {
+        if let line = basket.remove(productId) {
+            events.basketRemove(line.product, quantity: line.quantity)
+        }
+    }
 
     /// The basket tab was opened.
-    public func openBasket(onRows: @escaping ([ProductRow]) -> Void) {}
+    public func openBasket(onRows: @escaping ([ProductRow]) -> Void) {
+        openPage("Basket Page", onRows: onRows)
+        if !basket.lines.isEmpty {
+            events.viewBasket(basket.lines, total: basket.total)
+        }
+    }
 
     /// Checkout, first step.
-    public func submitCustomerDetails() {}
+    public func submitCustomerDetails() {
+        if !basket.lines.isEmpty {
+            events.customerInformation(basket.lines, total: basket.total)
+        }
+    }
 
     /// Checkout, second step.
-    public func submitPayment() {}
+    public func submitPayment() {
+        if !basket.lines.isEmpty {
+            events.paymentInformation(basket.lines, total: basket.total)
+        }
+    }
 
     /// Places the order and empties the basket; returns the order number, or nil for an empty basket.
-    public func placeOrder(onRows: @escaping ([ProductRow]) -> Void) -> String? { nil }
+    public func placeOrder(onRows: @escaping ([ProductRow]) -> Void) -> String? {
+        guard !basket.lines.isEmpty else {
+            return nil
+        }
+        let orderNo = orderNumber()
+        events.purchase(basket.lines, total: basket.total, orderNo: orderNo, onRows: fresh(onRows))
+        basket.clear()
+        return orderNo
+    }
 }

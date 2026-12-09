@@ -1,8 +1,10 @@
+import DemoKit
 import SwiftUI
 
 /// The demo app's four tabs, in the order both platforms show them.
 struct DemoRootView: View {
     @State private var isDeveloperDrawerOpen = false
+    @ObservedObject private var basket = Sdk.shop.basket
 
     var body: some View {
         TabView {
@@ -10,9 +12,8 @@ struct DemoRootView: View {
             tab("Search", systemImage: "magnifyingglass") {
                 ComingView(title: "Search", what: "Search box and faceted results arrive in step 3.")
             }
-            tab("Basket", systemImage: "cart") {
-                ComingView(title: "Basket", what: "Basket and checkout arrive in step 2.")
-            }
+            tab("Basket", systemImage: "cart") { BasketView() }
+                .badge(basket.count)
             tab("Account", systemImage: "person") { AccountView() }
         }
         .sheet(isPresented: $isDeveloperDrawerOpen) {
