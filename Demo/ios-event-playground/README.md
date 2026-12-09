@@ -15,14 +15,32 @@ Minimum deployment target: **iOS 15**
 
 ## Configuration
 
-Segmentify + push settings match `Demo/native-push-app` (required for Firebase push with bundle `com.segmentify.push.native-push-app`):
+The app uses the Segmentify Playground account, the same one as the Android demo (`Configuration/SegmentifyPushConfiguration.swift`):
 
-- API URL: `https://gandalf-qa.segmentify.com`
-- Push URL: `https://gimli-qa.segmentify.com`
-- Domain: `demo.segmentify.com`
-- API key: `5c571072-068e-40c5-8dbc-d8448158de19`
+- Events: `https://per2.segmentify.com`
+- Push: `https://psh2.segmentify.com`
+- Domain: `playground.segmentify.com`
+- API key: `6ad184bc-1561-432c-9422-fc862a8ee59a`
 
-Use the `GoogleService-Info.plist` from `Demo/native-push-app/native-push-app` (already included).
+These are production endpoints: what the app sends is real traffic on that account.
+
+Push still uses the Firebase project and bundle id of `Demo/native-push-app` (`GoogleService-Info.plist`), which belongs to another account; push for the playground account is not set up yet.
+
+## Developer drawer
+
+The "Developer" button opens what a tester needs without a proxy:
+
+- the user id and session id, and "Start over as a new user" (`SegmentifyManager.resetIdentity()`),
+- every HTTP request of the SDK with each retry as its own row; a row opens to what was sent and what came back,
+- the SDK calls the screens made and what their callbacks reported.
+
+## Tests
+
+The demo's own logic lives in the `DemoKit` package next to the project:
+
+```
+swift test --package-path Demo/ios-event-playground/DemoKit
+```
 
 ## Features
 

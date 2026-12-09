@@ -15,14 +15,38 @@ public struct HttpRequest: Identifiable {
     public let responseBody: String?
 
     /// What the request was for: the event's name when it has one, else the path.
-    public var title: String { "" }
+    public var title: String {
+        guard let body = requestBody?.data(using: .utf8),
+              let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let name = event["name"] as? String, !name.isEmpty else {
+            return path
+        }
+        return name
+    }
 
     /// Method, path and how it ended, on one line.
-    public var summary: String { "" }
+    public var summary: String {
+        let ending = status.map { "HTTP \($0)" } ?? "no answer: \(error ?? "unknown reason")"
+        return "\(method) \(path) · \(ending) · \(tookMillis) ms"
+    }
+
+    /// The URL without host and query: the query only repeats the api key.
+    private var path: String {
+        let path = URLComponents(string: url)?.path ?? ""
+        return path.isEmpty ? url : path
+    }
 
     /// A body as the drawer shows it: a long one is cut, since a search answer
     /// can be hundreds of kilobytes.
-    public static func shown(_ body: String?, limit: Int = 4_000) -> String { "" }
+    public static func shown(_ body: String?, limit: Int = 4_000) -> String {
+        guard let body = body, !body.isEmpty else {
+            return "(nothing)"
+        }
+        guard body.count > limit else {
+            return body
+        }
+        return String(body.prefix(limit)) + "\n… (\(body.count - limit) more characters)"
+    }
 }
 
 /// The SDK's HTTP requests, newest first, as its request observer reported
@@ -38,7 +62,18 @@ public final class RequestLog: ObservableObject {
         self.capacity = capacity
     }
 
-    public func add(method: String, url: String, status: Int?, error: String?, tookMillis: Int, requestBody: String?, responseBody: String?) {}
+    public func add(method: String, url: String, status: Int?, error: String?, tookMillis: Int, requestBody: String?, responseBody: String?) {
+        requests.insert(
+            HttpRequest(id: nextId, method: method, url: url, status: status, error: error, tookMillis: tookMillis, requestBody: requestBody, responseBody: responseBody),
+            at: 0
+        )
+        nextId += 1
+        if requests.count > capacity {
+            requests.removeLast(requests.count - capacity)
+        }
+    }
 
-    public func clear() {}
+    public func clear() {
+        requests.removeAll()
+    }
 }
