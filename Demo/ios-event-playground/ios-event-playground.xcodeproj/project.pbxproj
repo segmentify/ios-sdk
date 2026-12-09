@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A10001012E90000100000001 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = A10001002E90000100000001 /* FirebaseMessaging */; };
 		A10001032E90000100000001 /* Segmentify in Frameworks */ = {isa = PBXBuildFile; productRef = A10001022E90000100000001 /* Segmentify */; };
+		A10001072E90000100000001 /* DemoKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10001062E90000100000001 /* DemoKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +43,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10001032E90000100000001 /* Segmentify in Frameworks */,
+				A10001072E90000100000001 /* DemoKit in Frameworks */,
 				A10001012E90000100000001 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -85,8 +87,9 @@
 			);
 			name = "ios-event-playground";
 			packageProductDependencies = (
-				A10001002E90000100000001 /* Segmentify */,
+				A10001022E90000100000001 /* Segmentify */,
 				A10001002E90000100000001 /* FirebaseMessaging */,
+				A10001062E90000100000001 /* DemoKit */,
 			);
 			productName = "ios-event-playground";
 			productReference = A10000002E90000100000001 /* ios-event-playground.app */;
@@ -118,6 +121,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10001042E90000100000001 /* XCLocalSwiftPackageReference "segmentify-ios-sdk" */,
+				A10001082E90000100000001 /* XCLocalSwiftPackageReference "DemoKit" */,
 				A10001052E90000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -356,6 +360,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../..;
 		};
+		A10001082E90000100000001 /* XCLocalSwiftPackageReference "DemoKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = DemoKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -379,6 +387,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10001042E90000100000001 /* XCLocalSwiftPackageReference "segmentify-ios-sdk" */;
 			productName = Segmentify;
+		};
+		A10001062E90000100000001 /* DemoKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10001082E90000100000001 /* XCLocalSwiftPackageReference "DemoKit" */;
+			productName = DemoKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

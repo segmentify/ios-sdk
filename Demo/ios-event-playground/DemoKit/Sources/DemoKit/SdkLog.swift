@@ -1,7 +1,8 @@
+import Combine
 import Foundation
 
 /// How one SDK call ended, as far as the app was told.
-enum SdkCallState {
+public enum SdkCallState {
     case waiting
     case answered
     case failed
@@ -11,20 +12,20 @@ enum SdkCallState {
 }
 
 /// One call the demo made to the SDK.
-struct SdkCall: Identifiable {
-    let id: Int
-    let name: String
-    let detail: String
-    let startedAt: Date
-    var state: SdkCallState
-    var result: String?
-    var tookMillis: Int?
+public struct SdkCall: Identifiable {
+    public let id: Int
+    public let name: String
+    public let detail: String
+    public let startedAt: Date
+    public internal(set) var state: SdkCallState
+    public internal(set) var result: String?
+    public internal(set) var tookMillis: Int?
 
-    var title: String {
+    public var title: String {
         [name, detail].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    var statusLine: String {
+    public var statusLine: String {
         let took = tookMillis.map { " in \($0) ms" } ?? ""
         switch state {
         case .waiting: return "Waiting for an answer"
@@ -37,41 +38,41 @@ struct SdkCall: Identifiable {
 
 /// What the developer drawer shows: the SDK calls this app made, newest first.
 ///
-/// It records calls and their callbacks, not HTTP requests: the SDK has no
-/// hook that lets an app see its requests, retries or response bodies.
+/// It records calls and their callbacks. The HTTP requests behind them, with
+/// retries and bodies, are in `RequestLog`.
 /// Used from the main thread only.
-final class SdkLog: ObservableObject {
-    @Published private(set) var calls: [SdkCall] = []
+public final class SdkLog: ObservableObject {
+    @Published public private(set) var calls: [SdkCall] = []
 
     private let capacity: Int
     private let now: () -> Date
     private var nextId = 1
 
-    init(capacity: Int = 200, now: @escaping () -> Date = { Date() }) {
+    public init(capacity: Int = 200, now: @escaping () -> Date = { Date() }) {
         self.capacity = capacity
         self.now = now
     }
 
     /// Records a call that will be answered later; returns its id for `answered` or `failed`.
-    func started(_ name: String, detail: String = "") -> Int {
+    public func started(_ name: String, detail: String = "") -> Int {
         add(name, detail: detail, state: .waiting)
     }
 
     /// Records a call the SDK reports nothing back for.
     @discardableResult
-    func sent(_ name: String, detail: String = "") -> Int {
+    public func sent(_ name: String, detail: String = "") -> Int {
         add(name, detail: detail, state: .sent)
     }
 
-    func answered(_ id: Int, result: String) {
+    public func answered(_ id: Int, result: String) {
         finish(id, state: .answered, result: result)
     }
 
-    func failed(_ id: Int, error: String) {
+    public func failed(_ id: Int, error: String) {
         finish(id, state: .failed, result: error)
     }
 
-    func clear() {
+    public func clear() {
         calls.removeAll()
     }
 
