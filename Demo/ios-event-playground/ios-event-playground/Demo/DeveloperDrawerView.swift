@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// What the SDK was asked to do and what it answered, for a tester without a proxy.
+struct DeveloperDrawerView: View {
+    @ObservedObject private var log = Sdk.log
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let identity = SegmentifyIdentityReader.currentIdentity()
+        NavigationView {
+            List {
+                Section(header: Text("Ids")) {
+                    field("User id", identity.userId)
+                    field("Session id", identity.sessionId)
+                }
+                Section(header: Text("Account")) {
+                    field("API key", SegmentifyPushConfiguration.apiKey)
+                    field("Domain", SegmentifyPushConfiguration.subDomain)
+                    field("Events", SegmentifyPushConfiguration.dataCenterUrl)
+                    field("Push", SegmentifyPushConfiguration.pushDataCenterUrl)
+                }
+                Section(header: Text("SDK calls (\(log.calls.count))")) {
+                    if log.calls.isEmpty {
+                        Text("No SDK calls yet.").foregroundColor(.secondary)
+                    }
+                    ForEach(log.calls) { call in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(call.title)
+                            Text(call.statusLine).font(.footnote).foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Developer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Clear") { log.clear() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    /// A value the tester can copy with a long press.
+    private func field(_ name: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.footnote).foregroundColor(.secondary)
+            Text(value).font(.callout).textSelection(.enabled)
+        }
+    }
+}

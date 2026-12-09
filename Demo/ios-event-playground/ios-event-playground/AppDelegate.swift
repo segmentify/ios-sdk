@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = self
         Messaging.messaging().delegate = self
 
-        SegmentifyConfiguration.triggerInitialPageView()
+        // The Home tab sends the first page view (Demo/HomeView.swift).
         application.registerForRemoteNotifications()
         return true
     }
