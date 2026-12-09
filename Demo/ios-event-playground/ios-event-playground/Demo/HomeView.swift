@@ -1,41 +1,34 @@
-import Segmentify
+import DemoKit
 import SwiftUI
 
-/// Step 1 of the demo: proves the SDK is configured for the playground
-/// account by listing what the home page's recommendations return. The real
-/// home screen (banners, product rows) replaces this list in step 2.
+/// Screen 1: the categories, then one product row per recommendation campaign of the home page.
 struct HomeView: View {
-    @State private var recommendations: [RecommendationModel]?
+    @State private var rows: [ProductRow]?
 
     var body: some View {
-        List {
-            if let recommendations = recommendations {
-                if recommendations.isEmpty {
-                    Text("No recommendations came back. The home page needs an active recommendation campaign on this account; the Developer drawer shows the call.")
-                        .foregroundColor(.secondary)
-                }
-                ForEach(Array(recommendations.enumerated()), id: \.offset) { _, recommendation in
-                    Section(header: Text(title(of: recommendation))) {
-                        ForEach(Array((recommendation.products ?? []).enumerated()), id: \.offset) { _, product in
-                            Text("\(product.name ?? "") · \(price(of: product))")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Sdk.categories, id: \.self) { category in
+                            NavigationLink(destination: CategoryView(category: category)) {
+                                Text(category)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .overlay(Capsule().stroke(Color.accentColor))
+                            }
                         }
                     }
                 }
-            } else {
-                Text("Asking for the home page's recommendations…").foregroundColor(.secondary)
+                RowsView(
+                    rows: rows,
+                    waiting: "Asking for the home page's recommendations…",
+                    empty: "No recommendations came back. The home page needs an active recommendation campaign on this account; the Developer drawer shows the call."
+                )
             }
+            .padding(16)
         }
-        .onAppear {
-            Sdk.pageView("Home Page") { recommendations = $0 }
-        }
-    }
-
-    private func title(of recommendation: RecommendationModel) -> String {
-        let title = recommendation.notificationTitle ?? ""
-        return title.isEmpty ? "(no title)" : title
-    }
-
-    private func price(of product: ProductRecommendationModel) -> String {
-        product.priceText ?? product.price?.stringValue ?? ""
+        // Every time the screen appears, also when coming back to it: a page view, as on the web.
+        .onAppear { Sdk.shop.openPage("Home Page") { rows = $0 } }
     }
 }
