@@ -83,3 +83,29 @@ _ = SegmentifyManager.logStatus(isVisible: true)
 ```
 
 Before this release logging was on by default. Integration mistakes such as a missing `category` are logged too, so keep logging on while you integrate.
+
+## Seeing the SDK's requests
+
+For a request log in a test build, the SDK can tell the app about every HTTP request it makes (events, key requests, push), once the request has ended:
+
+```swift
+#if DEBUG
+SegmentifyManager.setRequestObserver { record in
+    print(record.method, record.url, record.httpStatus ?? 0, "\(record.durationMillis) ms")
+}
+#endif
+```
+
+- The observer is called on a background queue.
+- It is called once per attempt: an event that is sent again after a failure is reported for every attempt.
+- A request that got no answer has `httpStatus == nil` and its reason in `error`.
+- The record holds what was sent and received as it is, including the user's e-mail, phone and ids and the api key in the URL. Do not ship an observer that stores or uploads it.
+- `SegmentifyManager.setRequestObserver(nil)` removes the observer.
+
+## Starting over as a new user
+
+```swift
+SegmentifyManager.resetIdentity()
+```
+
+forgets the stored user id and session id, so the SDK asks for new ones and the next events belong to a new, unknown user. It also forgets the banners the user clicked, the push campaign that brought them in and the profile last sent with `identityUser`. Use it for "sign out and start over", and in test builds.
