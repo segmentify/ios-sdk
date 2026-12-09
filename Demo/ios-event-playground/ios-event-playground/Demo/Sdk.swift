@@ -125,7 +125,7 @@ final class SdkShopEvents: ShopEvents {
         }
         model.lang = SegmentifyConfiguration.language
         model.currency = SegmentifyConfiguration.currency
-        let answer = answering("DemoKit.Product view", product.name, onRows)
+        let answer = answering("Product view", product.name, onRows)
         manager.sendProductView(segmentifyObject: model, callback: answer.callback, onError: answer.onError)
     }
 
