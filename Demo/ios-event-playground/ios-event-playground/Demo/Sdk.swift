@@ -46,6 +46,9 @@ enum Sdk {
 
 /// The shop's events as SDK calls. Answers are handed over on the main
 /// thread, where the shop, the logs and the screens live.
+///
+/// The shop's product is written `DemoKit.Product` in this file: the SDK has
+/// a public `Product` of its own (a faceted search result).
 final class SdkShopEvents: ShopEvents {
     private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
     private var log: SdkLog { Sdk.log }
@@ -77,7 +80,7 @@ final class SdkShopEvents: ShopEvents {
 
     private static func row(of recommendation: RecommendationModel) -> ProductRow? {
         let products = (recommendation.products ?? []).compactMap { product in
-            Product.recommended(
+            DemoKit.Product.recommended(
                 id: product.productId,
                 name: product.name,
                 price: product.price?.doubleValue,
@@ -105,7 +108,7 @@ final class SdkShopEvents: ShopEvents {
         manager.sendPageView(segmentifyObject: page, callback: answer.callback, onError: answer.onError)
     }
 
-    func productView(_ product: Product, onRows: @escaping ([ProductRow]) -> Void) {
+    func productView(_ product: DemoKit.Product, onRows: @escaping ([ProductRow]) -> Void) {
         let model = ProductModel()
         model.productId = product.id
         model.name = product.name
@@ -122,7 +125,7 @@ final class SdkShopEvents: ShopEvents {
         }
         model.lang = SegmentifyConfiguration.language
         model.currency = SegmentifyConfiguration.currency
-        let answer = answering("Product view", product.name, onRows)
+        let answer = answering("DemoKit.Product view", product.name, onRows)
         manager.sendProductView(segmentifyObject: model, callback: answer.callback, onError: answer.onError)
     }
 
@@ -160,21 +163,21 @@ final class SdkShopEvents: ShopEvents {
     }
 
     /// A click names the product.
-    func click(_ row: ProductRow, product: Product) {
+    func click(_ row: ProductRow, product: DemoKit.Product) {
         guard let instanceId = row.instanceId else { return }
         log.sent("Click", detail: "\(row.title) · \(product.id)")
         manager.sendClickView(instanceId: instanceId, interactionId: product.id)
     }
 
-    func basketAdd(_ product: Product, quantity: Int) {
+    func basketAdd(_ product: DemoKit.Product, quantity: Int) {
         basketStep("add", "Basket add", product, quantity)
     }
 
-    func basketRemove(_ product: Product, quantity: Int) {
+    func basketRemove(_ product: DemoKit.Product, quantity: Int) {
         basketStep("remove", "Basket remove", product, quantity)
     }
 
-    private func basketStep(_ step: String, _ name: String, _ product: Product, _ quantity: Int) {
+    private func basketStep(_ step: String, _ name: String, _ product: DemoKit.Product, _ quantity: Int) {
         let basket = BasketModel()
         basket.step = step
         basket.productId = product.id
