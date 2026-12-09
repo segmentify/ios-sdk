@@ -2831,6 +2831,8 @@ public class SegmentifyManager : NSObject {
     }
 
     /// True when no key request is running and nobody waits for one.
+    var testingClickedBannerCount: Int { clickedBanners.count }
+
     var testingIsSessionRequestIdle: Bool {
         sessionLock.lock()
         defer { sessionLock.unlock() }
