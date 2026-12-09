@@ -50,6 +50,11 @@ final class CdpEventService {
         self.dispatcher = dispatcher
     }
 
+    /// Forgets the profile last sent: the next identify is sent whatever it holds.
+    func forgetProfile() {
+        profileStore.forgetSnapshot()
+    }
+
     /// Sends a CDP event. Empty payloads are ignored. `completion` is invoked
     /// once the transport settles (success or failure).
     func send(name: String, properties: [String: Any], completion: (() -> Void)? = nil) {

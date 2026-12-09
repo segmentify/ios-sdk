@@ -44,11 +44,73 @@ public extension SegmentifyManager {
     /// Called on a background queue, once per attempt: an event that is sent
     /// again after a failure is reported for every attempt.
     @objc class func setRequestObserver(_ observer: ((SegmentifyRequestRecord) -> Void)?) {
+        SegmentifyRequestObservation.observer = observer
     }
 
     /// Forgets the stored user id and session id, so that the SDK asks for new
     /// ones: the next events belong to a new, unknown user. For "sign out and
     /// start over" in an app, and for test builds.
+    ///
+    /// Also forgotten: the banners the user clicked, the push campaign that
+    /// brought them in, the profile last sent with `identityUser`, and a user
+    /// id stored by an older SDK version (`UserSentUserId`), which nothing
+    /// else removes.
+    ///
+    /// Events that are waiting for a session when this is called are sent for
+    /// the new user. A key request that is on its way can still store the ids
+    /// it brings.
     @objc class func resetIdentity() {
+        sharedManager().forgetIdentity()
     }
 }
+
+/// Where the SDK's requests report to the app's observer.
+enum SegmentifyRequestObservation {
+    private static let lock = NSLock()
+    private static var current: ((SegmentifyRequestRecord) -> Void)?
+
+    static var observer: ((SegmentifyRequestRecord) -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return current
+        }
+        set {
+            lock.lock()
+            current = newValue
+            lock.unlock()
+        }
+    }
+
+    /// `completion`, with the observer told about the request first. The
+    /// observer is looked up when the request ends, so setting or removing one
+    /// applies to requests that are already on their way.
+    static func observing(
+        _ request: URLRequest,
+        _ completion: @escaping (Data?, URLResponse?, Error?) -> Void
+    ) -> (Data?, URLResponse?, Error?) -> Void {
+        let started = Date()
+        return { data, response, error in
+            if let observer = observer {
+                observer(record(of: request, started: started, data: data, response: response, error: error))
+            }
+            completion(data, response, error)
+        }
+    }
+
+    private static func record(of request: URLRequest, started: Date, data: Data?, response: URLResponse?, error: Error?) -> SegmentifyRequestRecord {
+        let status = (response as? HTTPURLResponse)?.statusCode
+        // Without an answer there is no body to show, whatever arrived of one.
+        let body = status == nil ? nil : data.map { String(decoding: $0.prefix(SegmentifyRequestRecord.maxBodyBytes), as: UTF8.self) }
+        return SegmentifyRequestRecord(
+            method: request.httpMethod ?? "GET",
+            url: request.url?.absoluteString ?? "",
+            requestBody: request.httpBody.map { String(decoding: $0, as: UTF8.self) },
+            httpStatus: status,
+            responseBody: body,
+            error: status == nil ? (error.map { String(describing: $0) } ?? "No response") : nil,
+            durationMillis: Int(Date().timeIntervalSince(started) * 1000)
+        )
+    }
+}
+
