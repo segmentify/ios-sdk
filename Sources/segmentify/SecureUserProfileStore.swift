@@ -104,6 +104,13 @@ final class SecureUserProfileStore {
         }
     }
 
+    /// Removes the stored snapshot, after the reads and writes already queued.
+    func forgetSnapshot() {
+        queue.async {
+            self.storage.delete(key: Self.snapshotAccount)
+        }
+    }
+
     private func shouldSendIdentifySync(_ params: [String: Any]) -> Bool {
         guard let incoming = canonicalJSONData(from: params) else {
             return true

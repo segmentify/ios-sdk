@@ -1057,12 +1057,12 @@ public class SegmentifyManager : NSObject {
         }
         request.httpBody = try? JSONSerialization.data(withJSONObject: subscription, options: [])
         
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request) { data, response, error in
             guard let _ = data, error == nil else {
                 SegmentifyLog.log(error?.localizedDescription ?? "No data")
                 return
             }
-        }
+        })
         task.resume()
     }
 
@@ -1104,12 +1104,12 @@ public class SegmentifyManager : NSObject {
         }
         request.httpBody = try? JSONEncoder().encode(segmentifyObject)
 
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+        let task = URLSession.shared.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request) { data, response, error in
             guard let _ = data, error == nil else {
                 SegmentifyLog.log(error?.localizedDescription ?? "No data")
                 return
             }
-        }
+        })
         task.resume()
     }
 
@@ -2564,6 +2564,19 @@ public class SegmentifyManager : NSObject {
         }
     }
     
+    /// See `SegmentifyManager.resetIdentity()`.
+    func forgetIdentity() {
+        let defaults = UserDefaults.standard
+        for key in ["SEGMENTIFY_USER_ID", SessionWindow.sessionKey, SessionWindow.endKey, "UserSentUserId",
+                    "SEGMENTIFY_PUSH_CAMPAIGN_ID", "SEGMENTIFY_PUSH_CAMPAIGN_PRODUCT_ID"] {
+            defaults.removeObject(forKey: key)
+        }
+        eventRequest.userID = nil
+        eventRequest.sessionID = nil
+        clickedBanners.removeAll()
+        cdpEventService.forgetProfile()
+    }
+
     func removeUserParameters() {
         eventRequest.extra.removeAll()
     }
@@ -2622,7 +2635,7 @@ public class SegmentifyManager : NSObject {
 
         var keyRequest = URLRequest(url: requestURL)
         SegmentifyUserAgent.apply(to: &keyRequest)
-        let task = SegmentifyConnectionManager.urlSession.dataTask(with: keyRequest) {
+        let task = SegmentifyConnectionManager.urlSession.dataTask(with: keyRequest, completionHandler: SegmentifyRequestObservation.observing(keyRequest) {
             (data, response, error) -> Void in
 
             guard let httpResponse = response as? HTTPURLResponse else {
@@ -2646,7 +2659,7 @@ public class SegmentifyManager : NSObject {
 
             self.storeSessionKeys(jsonArray)
             self.finishSessionRequest(succeeded: true)
-        }
+        })
         task.resume()
     }
 
@@ -2831,6 +2844,8 @@ public class SegmentifyManager : NSObject {
     }
 
     /// True when no key request is running and nobody waits for one.
+    var testingClickedBannerCount: Int { clickedBanners.count }
+
     var testingIsSessionRequestIdle: Bool {
         sessionLock.lock()
         defer { sessionLock.unlock() }

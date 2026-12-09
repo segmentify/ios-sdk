@@ -84,7 +84,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         guard session === self.session else {
             return nil
         }
-        return session.dataTask(with: request, completionHandler: completionHandler)
+        return session.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request, completionHandler))
     }
 
     /// Only tests change the protocol classes: requests still running on the
@@ -105,9 +105,9 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         var request = URLRequest(url: url)
         SegmentifyUserAgent.apply(to: &request)
         log("Request to : \(url)")
-        let dataTask = SegmentifyConnectionManager.urlSession.dataTask(with: request) {data, response, error in
+        let dataTask = SegmentifyConnectionManager.urlSession.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request) { data, response, error in
             self.log("Server responded. Error  : \(String(describing: error))")
-        }
+        })
         dataTask.resume()
     }
     
