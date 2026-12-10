@@ -14,15 +14,15 @@ final class CdpSubscribePayloadTests: XCTestCase {
             ),
             (
                 .whatsapp(phoneNumber: "+905551112233"),
-                ["channel": "whatsapp", "phoneNumber": "+905551112233"]
+                ["channel": "whatsapp", "phone": "+905551112233"]
             ),
             (
                 .sms(phoneNumber: "+905551112233"),
-                ["channel": "sms", "phoneNumber": "+905551112233"]
+                ["channel": "sms", "phone": "+905551112233"]
             ),
             (
                 .call(phoneNumber: "+905551112233"),
-                ["channel": "call", "phoneNumber": "+905551112233"]
+                ["channel": "call", "phone": "+905551112233"]
             ),
         ]
 
