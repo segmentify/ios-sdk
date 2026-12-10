@@ -236,8 +236,9 @@ final class SdkSearchEvents: SearchEvents {
                             )
                         },
                         lastSearches: answer.lastSearches,
-                        // Readable by an app since ios-sdk #68; the answer's own instanceId is never filled.
-                        instanceId: answer.campaign?.instanceId
+                        // The campaign (readable by an app since ios-sdk #68) says whether these
+                        // are results of a query or what is shown before one.
+                        instanceId: InstantResults.clickInstance(campaignId: answer.campaign?.instanceId, query: query)
                     )
                     log.answered(call, result: "\(results.products.count) product(s), \(results.lastSearches.count) last search(es)")
                     onResults(results)
@@ -303,7 +304,7 @@ final class SdkSearchEvents: SearchEvents {
         )
     }
 
-    /// A tapped search result names the search campaign and the product.
+    /// A tapped search result names the kind of result (or the faceted campaign) and the product.
     func searchClick(instanceId: String, product: DemoKit.Product) {
         log.sent("Search click", detail: product.name)
         manager.sendSearchClickView(instanceId: instanceId, interactionId: product.id)
