@@ -14,6 +14,9 @@ enum Sdk {
     /// The shop the screens use: its events go to the SDK.
     static let shop = Shop(events: SdkShopEvents())
 
+    /// The search the screens use: its events go to the SDK.
+    static let search = Search(events: SdkSearchEvents())
+
     /// The catalog's top categories. The SDK has no call that lists them.
     static let categories = ["Clothing", "Accessories", "Home"]
 
@@ -200,5 +203,116 @@ final class SdkShopEvents: ShopEvents {
 
     private func summary(_ lines: [BasketLine], _ total: Double) -> String {
         "\(lines.reduce(0) { $0 + $1.quantity }) item(s), \(Shop.formatPrice(total))"
+    }
+}
+
+/// Search's events as SDK calls. Answers are handed over on the main thread.
+/// The SDK sends the impression and the widget view of a search answer itself.
+final class SdkSearchEvents: SearchEvents {
+    private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
+    private var log: SdkLog { Sdk.log }
+
+    func search(_ query: String, onResults: @escaping (InstantResults) -> Void) {
+        let page = SearchPageModel()
+        page.query = query
+        page.lang = SegmentifyConfiguration.language
+        page.currency = SegmentifyConfiguration.currency
+        let log = self.log
+        let call = log.started("Search", detail: query.isEmpty ? "(empty query)" : query)
+        manager.sendSearchPageView(
+            segmentifyObject: page,
+            callback: { answer in
+                DispatchQueue.main.async {
+                    let results = InstantResults(
+                        query: query,
+                        products: (answer.products ?? []).compactMap { result in
+                            DemoKit.Product.recommended(
+                                id: result.productId,
+                                name: result.name,
+                                price: result.price?.doubleValue,
+                                images: [result.image, result.imageM, result.imageL, result.imageS],
+                                categories: result.categories ?? result.category ?? [],
+                                url: result.url
+                            )
+                        },
+                        lastSearches: answer.lastSearches,
+                        // Readable by an app since ios-sdk #68; the answer's own instanceId is never filled.
+                        instanceId: answer.campaign?.instanceId
+                    )
+                    log.answered(call, result: "\(results.products.count) product(s), \(results.lastSearches.count) last search(es)")
+                    onResults(results)
+                }
+            },
+            onError: { error in
+                DispatchQueue.main.async {
+                    log.failed(call, error: error.message)
+                    onResults(InstantResults(query: query, products: [], lastSearches: [], instanceId: nil))
+                }
+            }
+        )
+    }
+
+    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], onResults: @escaping (FacetedResults) -> Void) {
+        let page = SearchFacetPageModel()
+        page.query = query
+        page.ordering = FacetedOrdering(page: 1, sort: sort.rawValue)
+        page.filters = filters.map { FacetedFilter(facet: $0.facet, values: $0.values) }
+        page.lang = SegmentifyConfiguration.language
+        page.currency = SegmentifyConfiguration.currency
+        let chosen = filters.reduce(0) { $0 + $1.values.count }
+        let log = self.log
+        let call = log.started("Faceted search", detail: "\(query) · \(sort.title) · \(chosen) filter(s)")
+        manager.sendFacetedSearchPageView(
+            segmentifyObject: page,
+            callback: { answer in
+                DispatchQueue.main.async {
+                    let facets = (answer.facets ?? []).compactMap { facet in
+                        SearchFacet.described(
+                            property: facet.property,
+                            values: (facet.items ?? []).map { (value: $0.value, count: $0.count) },
+                            chosen: (facet.filtered ?? []).compactMap { $0.value as? String }
+                        )
+                    }
+                    let results = FacetedResults(
+                        query: query,
+                        // The SDK hands faceted results over as a type of its own.
+                        products: (answer.products ?? []).compactMap { result in
+                            DemoKit.Product.recommended(
+                                id: result.productId,
+                                name: result.name,
+                                price: result.price,
+                                images: [result.image],
+                                categories: result.category ?? [],
+                                url: result.url
+                            )
+                        },
+                        facets: facets,
+                        total: answer.meta?.total,
+                        instanceId: answer.instanceId
+                    )
+                    log.answered(call, result: "\(results.total) result(s), \(results.facets.count) facet(s)")
+                    onResults(results)
+                }
+            },
+            onError: { error in
+                DispatchQueue.main.async {
+                    log.failed(call, error: error.message)
+                    onResults(FacetedResults(query: query, products: [], facets: [], total: nil, instanceId: nil))
+                }
+            }
+        )
+    }
+
+    /// A tapped search result names the search campaign and the product.
+    func searchClick(instanceId: String, product: DemoKit.Product) {
+        log.sent("Search click", detail: product.name)
+        manager.sendSearchClickView(instanceId: instanceId, interactionId: product.id)
+    }
+
+    func clearLastSearch(_ keyword: String) {
+        let user = UserModel()
+        user.lastSearchDeletedKeywords = keyword
+        log.sent("Clear last search", detail: keyword)
+        manager.sendUserClearLastSearchHistory(segmentifyObject: user)
     }
 }
