@@ -45,7 +45,18 @@ public struct SearchFacet: Equatable, Identifiable {
 
     /// The facet as the backend describes it; nil when it has no name or no
     /// named value, since neither could be shown.
-    public static func described(property: String?, values: [(value: String?, count: Int?)], chosen: [String]) -> SearchFacet? { nil }
+    public static func described(property: String?, values: [(value: String?, count: Int?)], chosen: [String]) -> SearchFacet? {
+        guard let property = property, !property.isEmpty else {
+            return nil
+        }
+        let shown = values.compactMap { item -> FacetValue? in
+            guard let value = item.value, !value.isEmpty else {
+                return nil
+            }
+            return FacetValue(value: value, count: item.count ?? 0, selected: chosen.contains(value))
+        }
+        return shown.isEmpty ? nil : SearchFacet(property: property, values: shown)
+    }
 }
 
 /// The results page of a submitted query.
@@ -108,17 +119,32 @@ public final class Search {
     }
 
     /// The box was opened: the empty query, which brings last searches and popular products.
-    public func focused(onResults: @escaping (InstantResults) -> Void) {}
+    public func focused(onResults: @escaping (InstantResults) -> Void) {
+        typed("", onResults: onResults)
+    }
 
     /// The visitor paused typing. An answer that arrives after a newer query
     /// was sent is not handed over.
-    public func typed(_ query: String, onResults: @escaping (InstantResults) -> Void) {}
+    public func typed(_ query: String, onResults: @escaping (InstantResults) -> Void) {
+        latest = query
+        events.search(query) { [weak self] results in
+            if self?.latest == query {
+                onResults(results)
+            }
+        }
+    }
 
     /// A result was tapped. The product view itself is the shop's.
-    public func resultTapped(instanceId: String?, product: Product) {}
+    public func resultTapped(instanceId: String?, product: Product) {
+        if let instanceId = instanceId {
+            events.searchClick(instanceId: instanceId, product: product)
+        }
+    }
 
     /// The visitor removed one of their last searches.
-    public func forget(_ keyword: String) {}
+    public func forget(_ keyword: String) {
+        events.clearLastSearch(keyword)
+    }
 
     /// A query was submitted: its results page.
     public func results(for query: String) -> ResultsPage {
@@ -141,10 +167,29 @@ public final class ResultsPage {
         self.query = query
     }
 
-    public func load(onResults: @escaping (FacetedResults) -> Void) {}
+    public func load(onResults: @escaping (FacetedResults) -> Void) {
+        events.facetedSearch(query, sort: sort, filters: filters, onResults: onResults)
+    }
 
-    public func sortBy(_ sort: Sort, onResults: @escaping (FacetedResults) -> Void) {}
+    public func sortBy(_ sort: Sort, onResults: @escaping (FacetedResults) -> Void) {
+        self.sort = sort
+        load(onResults: onResults)
+    }
 
     /// Chooses `value` of `facet`, or takes it back when it was chosen.
-    public func toggle(facet: String, value: String, onResults: @escaping (FacetedResults) -> Void) {}
+    public func toggle(facet: String, value: String, onResults: @escaping (FacetedResults) -> Void) {
+        if let index = filters.firstIndex(where: { $0.facet == facet }) {
+            if let chosen = filters[index].values.firstIndex(of: value) {
+                filters[index].values.remove(at: chosen)
+            } else {
+                filters[index].values.append(value)
+            }
+            if filters[index].values.isEmpty {
+                filters.remove(at: index)
+            }
+        } else {
+            filters.append((facet: facet, values: [value]))
+        }
+        load(onResults: onResults)
+    }
 }

@@ -9,9 +9,7 @@ struct DemoRootView: View {
     var body: some View {
         TabView {
             tab("Home", systemImage: "house") { HomeView() }
-            tab("Search", systemImage: "magnifyingglass") {
-                ComingView(title: "Search", what: "Search box and faceted results arrive in step 3.")
-            }
+            tab("Search", systemImage: "magnifyingglass") { SearchView() }
             tab("Basket", systemImage: "cart") { BasketView() }
                 .badge(basket.count)
             tab("Account", systemImage: "person") { AccountView() }
