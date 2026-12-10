@@ -253,16 +253,18 @@ final class SdkSearchEvents: SearchEvents {
         )
     }
 
-    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], onResults: @escaping (FacetedResults) -> Void) {
+    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], trigger: String, onResults: @escaping (FacetedResults) -> Void) {
         let page = SearchFacetPageModel()
         page.query = query
+        // Says what made the page ask: the backend leaves filter changes out of its search reports.
+        page.trigger = trigger
         page.ordering = FacetedOrdering(page: 1, sort: sort.rawValue)
         page.filters = filters.map { FacetedFilter(facet: $0.facet, values: $0.values) }
         page.lang = SegmentifyConfiguration.language
         page.currency = SegmentifyConfiguration.currency
         let chosen = filters.reduce(0) { $0 + $1.values.count }
         let log = self.log
-        let call = log.started("Faceted search", detail: "\(query) · \(sort.title) · \(chosen) filter(s)")
+        let call = log.started("Faceted search", detail: "\(query) · \(sort.title) · \(chosen) filter(s) · \(trigger)")
         manager.sendFacetedSearchPageView(
             segmentifyObject: page,
             callback: { answer in

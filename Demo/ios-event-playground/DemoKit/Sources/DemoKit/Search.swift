@@ -117,7 +117,9 @@ public protocol SearchEvents: AnyObject {
     func search(_ query: String, onResults: @escaping (InstantResults) -> Void)
     func searchClick(instanceId: String, product: Product)
     func clearLastSearch(_ keyword: String)
-    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], onResults: @escaping (FacetedResults) -> Void)
+    /// `trigger` says what made the page ask: "keyword" for a new search,
+    /// "filter" or "order" for a change to one.
+    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], trigger: String, onResults: @escaping (FacetedResults) -> Void)
 }
 
 /// The search box: which events it sends, and which answers it still wants.
@@ -166,7 +168,8 @@ public final class Search {
 }
 
 /// The results page of one submitted query. It keeps the sorting and the
-/// chosen filters; changing either asks again.
+/// chosen filters; changing either asks again, and says that it is a change
+/// and not a new search: the backend leaves filter changes out of its search reports.
 public final class ResultsPage {
     public let query: String
     public private(set) var sort: Sort = .smart
@@ -181,12 +184,16 @@ public final class ResultsPage {
     }
 
     public func load(onResults: @escaping (FacetedResults) -> Void) {
-        events.facetedSearch(query, sort: sort, filters: filters, onResults: onResults)
+        ask("keyword", onResults)
+    }
+
+    private func ask(_ trigger: String, _ onResults: @escaping (FacetedResults) -> Void) {
+        events.facetedSearch(query, sort: sort, filters: filters, trigger: trigger, onResults: onResults)
     }
 
     public func sortBy(_ sort: Sort, onResults: @escaping (FacetedResults) -> Void) {
         self.sort = sort
-        load(onResults: onResults)
+        ask("order", onResults)
     }
 
     /// Chooses `value` of `facet`, or takes it back when it was chosen.
@@ -203,6 +210,6 @@ public final class ResultsPage {
         } else {
             filters.append((facet: facet, values: [value]))
         }
-        load(onResults: onResults)
+        ask("filter", onResults)
     }
 }
