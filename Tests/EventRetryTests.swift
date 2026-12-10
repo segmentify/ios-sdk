@@ -75,20 +75,26 @@ final class EventRetryTests: XCTestCase {
         let page = PageModel()
         page.category = category
         manager.sendPageView(segmentifyObject: page, callback: { _ in outcome.answers += 1 }, onError: { outcome.errors.append($0) })
-        waitUntil("an answer to the page view \(category)") { outcome.answers + outcome.errors.count > 0 }
+        waitUntil("an answer to the page view \(category)", state: { self.whereItStopped(category) }) {
+            outcome.answers + outcome.errors.count > 0
+        }
         RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         lock.lock()
         outcome.requests = pageViews.filter { $0["category"] as? String == category }
-        let scriptedAnswersLeft = script.count
         lock.unlock()
-        if outcome.answers + outcome.errors.count == 0 {
-            // Says where it stopped: this timed out once on CI (8 Dec) with
-            // nothing to tell whether the retry was never made or never answered.
-            XCTFail("no answer for \(category): \(outcome.requests.count) request(s) reached the server, " +
-                "\(scriptedAnswersLeft) scripted answer(s) left, " +
-                "session request idle: \(manager.testingIsSessionRequestIdle)")
-        }
         return outcome
+    }
+
+    /// For the message of a wait that timed out: whether the retry was never
+    /// made, or made and never answered, and whether the ids were there.
+    private func whereItStopped(_ category: String) -> String {
+        lock.lock()
+        let requests = pageViews.filter { $0["category"] as? String == category }.count
+        let left = script.count
+        lock.unlock()
+        return "\(requests) request(s) for it reached the server, \(left) scripted answer(s) left, " +
+            "session request idle: \(manager.testingIsSessionRequestIdle), " +
+            "retry waits: \(SegmentifyConnectionManager.eventRetryDelays)"
     }
 
     func testAServerErrorIsSentAgainAndTheAppGetsTheAnswer() {

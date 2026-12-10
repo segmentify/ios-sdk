@@ -143,11 +143,17 @@ enum SegmentifyTestSupport {
 
 extension XCTestCase {
     /// Polls instead of sleeping a fixed time: CI simulators stall for seconds.
-    func waitUntil(_ what: String, timeout: TimeInterval = 15, _ condition: @escaping () -> Bool) {
+    ///
+    /// `state` is asked only when the wait times out and its answer goes into
+    /// the failure message. A later assertion would come too late: Xcode's log
+    /// showed only this one for the stalls of SFY-29824.
+    func waitUntil(_ what: String, timeout: TimeInterval = 15, state: (() -> String)? = nil, _ condition: @escaping () -> Bool) {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() && Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))
         }
-        XCTAssertTrue(condition(), "timed out waiting for \(what)")
+        if !condition() {
+            XCTFail("timed out after \(Int(timeout)) s waiting for \(what)" + (state.map { "; \($0())" } ?? ""))
+        }
     }
 }
