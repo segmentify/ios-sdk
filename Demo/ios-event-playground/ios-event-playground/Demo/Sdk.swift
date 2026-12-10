@@ -256,7 +256,7 @@ final class SdkSearchEvents: SearchEvents {
     func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], trigger: String, onResults: @escaping (FacetedResults) -> Void) {
         let page = SearchFacetPageModel()
         page.query = query
-        // The backend's search Insights count new searches only; a filter or sorting change says so.
+        // Says what made the page ask: the backend leaves filter changes out of its search reports.
         page.trigger = trigger
         page.ordering = FacetedOrdering(page: 1, sort: sort.rawValue)
         page.filters = filters.map { FacetedFilter(facet: $0.facet, values: $0.values) }

@@ -169,7 +169,7 @@ public final class Search {
 
 /// The results page of one submitted query. It keeps the sorting and the
 /// chosen filters; changing either asks again, and says that it is a change
-/// and not a new search: the backend's search Insights count new searches only.
+/// and not a new search: the backend leaves filter changes out of its search reports.
 public final class ResultsPage {
     public let query: String
     public private(set) var sort: Sort = .smart
