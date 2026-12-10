@@ -17,6 +17,9 @@ enum Sdk {
     /// The search the screens use: its events go to the SDK.
     static let search = Search(events: SdkSearchEvents())
 
+    /// The account the screens use: its events go to the SDK.
+    static let account = Account(events: SdkAccountEvents())
+
     /// The catalog's top categories. The SDK has no call that lists them.
     static let categories = ["Clothing", "Accessories", "Home"]
 
@@ -38,10 +41,11 @@ enum Sdk {
         }
     }
 
-    /// Makes the SDK forget its user and empties the basket and both logs: the app continues as a new visitor.
+    /// Makes the SDK forget its user, signs the demo's user out without an event and empties the basket and both logs: the app continues as a new visitor.
     static func startOver() {
         SegmentifyManager.resetIdentity()
         shop.basket.clear()
+        account.clear()
         log.clear()
         requests.clear()
     }
@@ -317,5 +321,91 @@ final class SdkSearchEvents: SearchEvents {
         user.lastSearchDeletedKeywords = keyword
         log.sent("Clear last search", detail: keyword)
         manager.sendUserClearLastSearchHistory(segmentifyObject: user)
+    }
+}
+
+/// The account flow as SDK calls. Customers use the user events or the CDP
+/// events; the demo sends both. None of these calls has a callback: the
+/// request log shows whether they arrived.
+final class SdkAccountEvents: AccountEvents {
+    private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
+    private var log: SdkLog { Sdk.log }
+
+    private func user(_ profile: Profile) -> UserModel {
+        let user = UserModel()
+        user.email = profile.email
+        user.fullName = profile.fullName.isEmpty ? nil : profile.fullName
+        user.mobilePhone = profile.phone.isEmpty ? nil : profile.phone
+        return user
+    }
+
+    private func cdp(_ profile: Profile) -> CdpEventsPayload {
+        var payload: CdpEventsPayload = ["email": profile.email]
+        if !profile.fullName.isEmpty { payload["fullName"] = profile.fullName }
+        if !profile.phone.isEmpty { payload["phone"] = profile.phone }
+        return payload
+    }
+
+    func register(_ profile: Profile) {
+        log.sent("User register", detail: profile.email)
+        manager.sendUserRegister(segmentifyObject: user(profile))
+        log.sent("CDP register", detail: profile.email)
+        manager.registerUser(cdp(profile))
+    }
+
+    func signIn(_ profile: Profile) {
+        log.sent("User login", detail: profile.email)
+        manager.sendUserLogin(segmentifyObject: user(profile))
+        log.sent("CDP login", detail: profile.email)
+        manager.loginUser(cdp(profile))
+        log.sent("CDP identify", detail: profile.email)
+        manager.identifyUser(cdp(profile))
+    }
+
+    func update(_ profile: Profile) {
+        log.sent("User update", detail: profile.email)
+        manager.sendUserUpdate(segmentifyObject: user(profile))
+    }
+
+    func signOut(_ profile: Profile) {
+        log.sent("User logout", detail: profile.email)
+        manager.sendUserLogout(segmentifyObject: user(profile))
+        log.sent("CDP logout", detail: profile.email)
+        manager.logoutUser(cdp(profile))
+    }
+
+    func subscribe(_ channel: ConsentChannel, profile: Profile) {
+        log.sent("CDP subscribe", detail: channel.title)
+        switch channel {
+        // The demo's switches are about marketing messages. Only e-mail takes a purpose in this SDK.
+        case .email: manager.subscribeUser(.email(email: profile.email, purpose: "MARKETING"))
+        case .sms: manager.subscribeUser(.sms(phoneNumber: profile.phone))
+        case .whatsapp: manager.subscribeUser(.whatsapp(phoneNumber: profile.phone))
+        case .call: manager.subscribeUser(.call(phoneNumber: profile.phone))
+        }
+    }
+
+    func unsubscribe(_ channel: ConsentChannel, profile: Profile) {
+        log.sent("CDP unsubscribe", detail: channel.title)
+        switch channel {
+        case .email: manager.unsubscribeUser(CdpUnsubscribePayload(channel: .email, email: profile.email))
+        case .sms: manager.unsubscribeUser(CdpUnsubscribePayload(channel: .sms, phoneNumber: profile.phone))
+        case .whatsapp: manager.unsubscribeUser(CdpUnsubscribePayload(channel: .whatsapp, phoneNumber: profile.phone))
+        case .call: manager.unsubscribeUser(CdpUnsubscribePayload(channel: .call, phoneNumber: profile.phone))
+        }
+    }
+
+    func traits(_ profile: Profile, consents: [ConsentChannel: Bool]) {
+        let set = ConsentChannel.allCases.compactMap { channel in consents[channel].map { "\(channel.title) \($0 ? "on" : "off")" } }
+        log.sent("CDP user traits", detail: set.joined(separator: ", "))
+        var payload = cdp(profile)
+        // A channel that was never set is left out here; the SDK sends it as NOT_SET.
+        let keys: [ConsentChannel: String] = [.email: "emailConsent", .sms: "smsConsent", .whatsapp: "whatsappConsent", .call: "callConsent"]
+        for (channel, on) in consents {
+            if let key = keys[channel] {
+                payload[key] = (on ? CdpConsent.subscribed : CdpConsent.unsubscribed).rawValue
+            }
+        }
+        manager.userTraits(payload)
     }
 }
