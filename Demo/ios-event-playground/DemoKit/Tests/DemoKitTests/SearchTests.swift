@@ -29,9 +29,9 @@ private final class FakeSearchEvents: SearchEvents {
         sent.append("USER_OPERATIONS delete-last-search \(keyword)")
     }
 
-    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], onResults: @escaping (FacetedResults) -> Void) {
+    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], trigger: String, onResults: @escaping (FacetedResults) -> Void) {
         let chosen = filters.map { "\($0.facet)=\($0.values.joined(separator: ","))" }.joined(separator: ";")
-        sent.append("SEARCH faceted '\(query)' \(sort.rawValue) [\(chosen)]")
+        sent.append("SEARCH faceted '\(query)' \(sort.rawValue) [\(chosen)] \(trigger)")
         onResults(FacetedResults(query: query, products: [shirt, mug], facets: [], total: 2, instanceId: "inst-faceted"))
     }
 }
@@ -103,7 +103,7 @@ final class SearchTests: XCTestCase {
 
         search.results(for: "shirt").load { results = $0 }
 
-        XCTAssertEqual(events.sent, ["SEARCH faceted 'shirt' SMART_SORTING []"])
+        XCTAssertEqual(events.sent, ["SEARCH faceted 'shirt' SMART_SORTING [] keyword"])
         XCTAssertEqual(results?.total, 2)
     }
 
@@ -114,7 +114,7 @@ final class SearchTests: XCTestCase {
         page.toggle(facet: "color", value: "White") { _ in }
         page.toggle(facet: "color", value: "Blue") { _ in }
 
-        XCTAssertEqual(events.sent.last, "SEARCH faceted 'shirt' SMART_SORTING [color=White,Blue]")
+        XCTAssertEqual(events.sent.last, "SEARCH faceted 'shirt' SMART_SORTING [color=White,Blue] filter")
         XCTAssertEqual(events.sent.count, 3)
     }
 
@@ -124,7 +124,7 @@ final class SearchTests: XCTestCase {
 
         page.toggle(facet: "color", value: "White") { _ in }
 
-        XCTAssertEqual(events.sent, ["SEARCH faceted 'shirt' SMART_SORTING [color=White]", "SEARCH faceted 'shirt' SMART_SORTING []"])
+        XCTAssertEqual(events.sent, ["SEARCH faceted 'shirt' SMART_SORTING [color=White] filter", "SEARCH faceted 'shirt' SMART_SORTING [] filter"])
         XCTAssertTrue(page.filters.isEmpty)
     }
 
@@ -134,7 +134,7 @@ final class SearchTests: XCTestCase {
 
         page.sortBy(.priceUp) { _ in }
 
-        XCTAssertEqual(events.sent.last, "SEARCH faceted 'shirt' PRICE_ASC [color=White]")
+        XCTAssertEqual(events.sent.last, "SEARCH faceted 'shirt' PRICE_ASC [color=White] order")
         XCTAssertEqual(page.sort, .priceUp)
     }
 

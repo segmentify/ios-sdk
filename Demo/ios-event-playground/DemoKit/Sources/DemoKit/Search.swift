@@ -117,7 +117,9 @@ public protocol SearchEvents: AnyObject {
     func search(_ query: String, onResults: @escaping (InstantResults) -> Void)
     func searchClick(instanceId: String, product: Product)
     func clearLastSearch(_ keyword: String)
-    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], onResults: @escaping (FacetedResults) -> Void)
+    /// `trigger` says what made the page ask: "keyword" for a new search,
+    /// "filter" or "order" for a change to one.
+    func facetedSearch(_ query: String, sort: Sort, filters: [(facet: String, values: [String])], trigger: String, onResults: @escaping (FacetedResults) -> Void)
 }
 
 /// The search box: which events it sends, and which answers it still wants.
@@ -181,7 +183,11 @@ public final class ResultsPage {
     }
 
     public func load(onResults: @escaping (FacetedResults) -> Void) {
-        events.facetedSearch(query, sort: sort, filters: filters, onResults: onResults)
+        ask("keyword", onResults)
+    }
+
+    private func ask(_ trigger: String, _ onResults: @escaping (FacetedResults) -> Void) {
+        events.facetedSearch(query, sort: sort, filters: filters, trigger: "keyword", onResults: onResults)
     }
 
     public func sortBy(_ sort: Sort, onResults: @escaping (FacetedResults) -> Void) {
