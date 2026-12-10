@@ -64,23 +64,87 @@ public final class Account: ObservableObject {
         self.events = events
     }
 
-    // Not written yet: the tests come first.
+    @discardableResult
+    public func register(email: String, fullName: String, phone: String) -> String? {
+        let new = Profile(email: trimmed(email), fullName: trimmed(fullName), phone: trimmed(phone))
+        if let problem = problem(withEmail: new.email) { return problem }
+        profile = new
+        consents = [:]
+        events.register(new)
+        return nil
+    }
 
     @discardableResult
-    public func register(email: String, fullName: String, phone: String) -> String? { nil }
+    public func signIn(email: String) -> String? {
+        let new = Profile(email: trimmed(email))
+        if let problem = problem(withEmail: new.email) { return problem }
+        profile = new
+        consents = [:]
+        events.signIn(new)
+        return nil
+    }
+
+    /// Changes the name and phone number; the e-mail is what the user is known
+    /// by and stays. A consent given for the old phone number does not carry
+    /// over to a new one: those channels are turned off first.
+    @discardableResult
+    public func update(fullName: String, phone: String) -> String? {
+        guard let before = profile else { return Account.notSignedIn }
+        let after = Profile(email: before.email, fullName: trimmed(fullName), phone: trimmed(phone))
+        if after == before { return nil }
+        if after.phone != before.phone {
+            let given = ConsentChannel.allCases.filter { $0.needsPhone && consents[$0] == true }
+            if !given.isEmpty {
+                given.forEach { consents[$0] = false }
+                given.forEach { events.unsubscribe($0, profile: before) }
+                events.traits(before, consents: consents)
+            }
+        }
+        profile = after
+        events.update(after)
+        return nil
+    }
+
+    public func signOut() {
+        guard let old = profile else { return }
+        profile = nil
+        consents = [:]
+        events.signOut(old)
+    }
+
+    /// Why `channel` cannot be switched now, or nil when it can.
+    public func problem(with channel: ConsentChannel) -> String? {
+        guard let profile = profile else { return Account.notSignedIn }
+        return channel.needsPhone && profile.phone.isEmpty ? "Add a phone number to your profile first." : nil
+    }
 
     @discardableResult
-    public func signIn(email: String) -> String? { nil }
+    public func setConsent(_ channel: ConsentChannel, on: Bool) -> String? {
+        if let problem = problem(with: channel) { return problem }
+        guard let profile = profile else { return Account.notSignedIn }
+        // Never set and off are the same to the user, but only a change from on tells the backend something new.
+        if (consents[channel] ?? false) == on { return nil }
+        consents[channel] = on
+        if on {
+            events.subscribe(channel, profile: profile)
+        } else {
+            events.unsubscribe(channel, profile: profile)
+        }
+        events.traits(profile, consents: consents)
+        return nil
+    }
 
-    @discardableResult
-    public func update(fullName: String, phone: String) -> String? { nil }
+    /// Forgets the user without telling the SDK: for "start over", which resets the SDK's own identity.
+    public func clear() {
+        profile = nil
+        consents = [:]
+    }
 
-    public func signOut() {}
+    private func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
-    public func problem(with channel: ConsentChannel) -> String? { nil }
-
-    @discardableResult
-    public func setConsent(_ channel: ConsentChannel, on: Bool) -> String? { nil }
-
-    public func clear() {}
+    private func problem(withEmail email: String) -> String? {
+        email.contains("@") && !email.hasPrefix("@") && !email.hasSuffix("@") ? nil : "Enter an e-mail address."
+    }
 }
