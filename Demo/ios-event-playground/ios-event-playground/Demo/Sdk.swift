@@ -236,7 +236,8 @@ final class SdkSearchEvents: SearchEvents {
                             )
                         },
                         lastSearches: answer.lastSearches,
-                        instanceId: answer.campaign?.instanceId ?? answer.instanceId
+                        // Readable by an app since ios-sdk #68; the answer's own instanceId is never filled.
+                        instanceId: answer.campaign?.instanceId
                     )
                     log.answered(call, result: "\(results.products.count) product(s), \(results.lastSearches.count) last search(es)")
                     onResults(results)
