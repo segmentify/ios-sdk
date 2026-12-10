@@ -34,6 +34,10 @@ Home, category, product, basket, checkout and order placed. Products come from r
 
 The Search tab is the search box: last searches and popular products when it is empty, results while typing. Submitting a query opens its results page with sorting and filters. Both need a search campaign on the account and say so when nothing comes back.
 
+## Account
+
+The Account tab registers or signs in a made-up user: there are no real accounts and no password, and what is typed goes to the playground account. Each step sends the user event and the CDP event (register, login and identify, update, logout). "Consent and subscriptions" has a switch per channel; a switch subscribes or unsubscribes the user and sends the consents as user traits. SMS, WhatsApp and call need a phone number on the profile.
+
 ## Developer drawer
 
 The "Developer" button opens what a tester needs without a proxy:
