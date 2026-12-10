@@ -6,7 +6,7 @@ public struct InstantResults: Equatable {
     public let query: String
     public let products: [Product]
     public let lastSearches: [String]
-    /// The search campaign; without it a tapped result cannot be reported.
+    /// What a tapped result names when it is reported; see `clickInstance`.
     public let instanceId: String?
 
     public init(query: String, products: [Product], lastSearches: [String], instanceId: String?) {
@@ -14,6 +14,19 @@ public struct InstantResults: Equatable {
         self.products = products
         self.lastSearches = lastSearches.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         self.instanceId = (instanceId ?? "").isEmpty ? nil : instanceId
+    }
+
+    /// What a tapped result of an instant search names. The backend counts a
+    /// search click for "product" (a result of a query) and "bs_product" (a
+    /// product shown before any query), not for the search campaign's own id.
+    /// The campaign in the answer says which of the two it was; without one
+    /// the query does.
+    public static func clickInstance(campaignId: String?, query: String) -> String {
+        switch campaignId {
+        case "BEFORE_SEARCH": return "bs_product"
+        case "SEARCH": return "product"
+        default: return query.trimmingCharacters(in: .whitespaces).isEmpty ? "bs_product" : "product"
+        }
     }
 }
 
