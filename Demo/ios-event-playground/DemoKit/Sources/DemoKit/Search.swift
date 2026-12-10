@@ -168,7 +168,8 @@ public final class Search {
 }
 
 /// The results page of one submitted query. It keeps the sorting and the
-/// chosen filters; changing either asks again.
+/// chosen filters; changing either asks again, and says that it is a change
+/// and not a new search: the backend's search Insights count new searches only.
 public final class ResultsPage {
     public let query: String
     public private(set) var sort: Sort = .smart
@@ -187,12 +188,12 @@ public final class ResultsPage {
     }
 
     private func ask(_ trigger: String, _ onResults: @escaping (FacetedResults) -> Void) {
-        events.facetedSearch(query, sort: sort, filters: filters, trigger: "keyword", onResults: onResults)
+        events.facetedSearch(query, sort: sort, filters: filters, trigger: trigger, onResults: onResults)
     }
 
     public func sortBy(_ sort: Sort, onResults: @escaping (FacetedResults) -> Void) {
         self.sort = sort
-        load(onResults: onResults)
+        ask("order", onResults)
     }
 
     /// Chooses `value` of `facet`, or takes it back when it was chosen.
@@ -209,6 +210,6 @@ public final class ResultsPage {
         } else {
             filters.append((facet: facet, values: [value]))
         }
-        load(onResults: onResults)
+        ask("filter", onResults)
     }
 }
