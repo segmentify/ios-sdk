@@ -84,6 +84,31 @@ _ = SegmentifyManager.logStatus(isVisible: true)
 
 Before this release logging was on by default. Integration mistakes such as a missing `category` are logged too, so keep logging on while you integrate.
 
+## Search
+
+**The search box** (`sendSearchPageView`). The answer's `campaign?.instanceId` says which campaign answered: `BEFORE_SEARCH` for an empty or too-short query (last searches, popular products) and `SEARCH` for the results of a query. The SDK reports the impression and the widget view of every answer itself, for that campaign; an app must not send them again. An answer without a campaign reports none.
+
+**A tapped result** (`sendSearchClickView(instanceId:interactionId:)`, with the product id as `interactionId`). The backend counts a search click only for these values of `instanceId`:
+
+| What was tapped | `instanceId` |
+|---|---|
+| A result of a query in the search box | `product` |
+| A product shown before any query | `bs_product` |
+| A result on the results page | the faceted answer's `instanceId` |
+
+The campaign's own id (`SEARCH`, `BEFORE_SEARCH`) is not counted as a click.
+
+**The results page** (`sendFacetedSearchPageView`). Set `trigger` on `SearchFacetPageModel` to what made the app ask:
+
+| `trigger` | When |
+|---|---|
+| `keyword` (default) | A new search |
+| `filter` | The visitor changed a filter |
+| `order` | The visitor changed the sorting |
+| `page` | Another page of the same results |
+
+The search Insights tables (Popular, No Result, Most Valuable Products) count new searches only: a search sent as `filter` or `page` is left out of them. An app that never sets `trigger` has its filter changes and further pages counted as new searches.
+
 ## Seeing the SDK's requests
 
 For a request log in a test build, the SDK can tell the app about every HTTP request it makes (events, key requests, push), once the request has ended:

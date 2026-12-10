@@ -337,17 +337,20 @@ public class SegmentifyManager : NSObject {
                     
                 }
                 
-                var insId : String = String()
-                if let instanceId = self.searchResponse.campaign?.instanceId as String? {
-                    insId = instanceId
+                // The views belong to the campaign that answered: BEFORE_SEARCH for
+                // the box before a query, SEARCH for the results of one. Without a
+                // campaign nothing of one was shown, and nothing is reported; an
+                // empty instanceId used to be sent then.
+                let campaignId = (self.searchResponse.campaign?.instanceId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !campaignId.isEmpty {
+                    let interactionId = "static"
+
+                    if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
+                        self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
+                    }
+                    self.sendImpression(instanceId: campaignId, interactionId: interactionId)
+                    self.sendWidgetView(instanceId: campaignId, interactionId: interactionId)
                 }
-                let interactionId = "static"
-                
-                if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
-                    self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
-                }
-                self.sendImpression(instanceId: insId, interactionId: interactionId)
-                self.sendWidgetView(instanceId: insId, interactionId: interactionId)
 
             }
             
