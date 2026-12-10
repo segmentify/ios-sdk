@@ -32,4 +32,14 @@ final class PublicApiTests: XCTestCase {
         XCTAssertEqual(answer.campaign?.mobileItemCount, 5)
         XCTAssertTrue(answer.campaign?.stringSearchAssetTextMap.isEmpty ?? false)
     }
+
+    /// The campaign's texts for the search box, per language.
+    func testAnAppCanReadTheSearchBoxTexts() {
+        let texts = SearchAssetTextModel()
+        texts.popularProductsText = "Popular products"
+        texts.mobileCancelText = "Cancel"
+        texts.notFoundText = "Nothing found"
+
+        XCTAssertEqual([texts.popularProductsText, texts.mobileCancelText, texts.notFoundText], ["Popular products", "Cancel", "Nothing found"])
+    }
 }
