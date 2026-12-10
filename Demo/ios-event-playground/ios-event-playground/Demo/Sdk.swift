@@ -326,7 +326,8 @@ final class SdkSearchEvents: SearchEvents {
 
 /// The account flow as SDK calls. Customers use the user events or the CDP
 /// events; the demo sends both. None of these calls has a callback: the
-/// request log shows whether they arrived.
+/// request log shows whether they arrived. The call log gets no e-mail or
+/// phone: it is shown without the switch that guards request bodies.
 final class SdkAccountEvents: AccountEvents {
     private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
     private var log: SdkLog { Sdk.log }
@@ -347,30 +348,30 @@ final class SdkAccountEvents: AccountEvents {
     }
 
     func register(_ profile: Profile) {
-        log.sent("User register", detail: profile.email)
+        log.sent("User register")
         manager.sendUserRegister(segmentifyObject: user(profile))
-        log.sent("CDP register", detail: profile.email)
+        log.sent("CDP register")
         manager.registerUser(cdp(profile))
     }
 
     func signIn(_ profile: Profile) {
-        log.sent("User login", detail: profile.email)
+        log.sent("User login")
         manager.sendUserLogin(segmentifyObject: user(profile))
-        log.sent("CDP login", detail: profile.email)
+        log.sent("CDP login")
         manager.loginUser(cdp(profile))
-        log.sent("CDP identify", detail: profile.email)
+        log.sent("CDP identify")
         manager.identifyUser(cdp(profile))
     }
 
     func update(_ profile: Profile) {
-        log.sent("User update", detail: profile.email)
+        log.sent("User update")
         manager.sendUserUpdate(segmentifyObject: user(profile))
     }
 
     func signOut(_ profile: Profile) {
-        log.sent("User logout", detail: profile.email)
+        log.sent("User logout")
         manager.sendUserLogout(segmentifyObject: user(profile))
-        log.sent("CDP logout", detail: profile.email)
+        log.sent("CDP logout")
         manager.logoutUser(cdp(profile))
     }
 
