@@ -165,6 +165,20 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(FacetedResults(query: "shirt", products: [shirt], facets: [], total: 37, instanceId: nil).total, 37)
     }
 
+    /// What a tapped result has to name, from the backend's own rule: frodo
+    /// counts a search click only for "product" (a result of a query) or
+    /// "bs_product" (a product shown before any query), not for the search
+    /// campaign's id (frodo SearchAnalyticsService.processInteraction).
+    func testATappedResultNamesTheKindOfResultNotTheCampaign() {
+        XCTAssertEqual(InstantResults.clickInstance(campaignId: "SEARCH", query: "shirt"), "product")
+        XCTAssertEqual(InstantResults.clickInstance(campaignId: "BEFORE_SEARCH", query: ""), "bs_product")
+        // A query shorter than the account's minimum is answered as "before search".
+        XCTAssertEqual(InstantResults.clickInstance(campaignId: "BEFORE_SEARCH", query: "sh"), "bs_product")
+        // Without a campaign in the answer, the query decides.
+        XCTAssertEqual(InstantResults.clickInstance(campaignId: nil, query: "shirt"), "product")
+        XCTAssertEqual(InstantResults.clickInstance(campaignId: nil, query: " "), "bs_product")
+    }
+
     func testABlankCampaignAndBlankLastSearchesAreTreatedAsMissing() {
         let results = InstantResults(query: "", products: [], lastSearches: ["linen", " ", ""], instanceId: "")
 

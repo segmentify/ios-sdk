@@ -15,6 +15,15 @@ public struct InstantResults: Equatable {
         self.lastSearches = lastSearches.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         self.instanceId = (instanceId ?? "").isEmpty ? nil : instanceId
     }
+
+    /// What a tapped result of an instant search names. The backend counts a
+    /// search click for "product" (a result of a query) and "bs_product" (a
+    /// product shown before any query), not for the search campaign's own id.
+    /// The campaign in the answer says which of the two it was; without one
+    /// the query does.
+    public static func clickInstance(campaignId: String?, query: String) -> String {
+        ""
+    }
 }
 
 public struct FacetValue: Equatable, Identifiable {
