@@ -1375,9 +1375,8 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if segmentifyObject.orderNo != nil {
-            eventRequest.orderNo = segmentifyObject.orderNo
-        }
+        // Assign every time: the request is shared, so keeping the old value would resend the previous order's number.
+        eventRequest.orderNo = segmentifyObject.orderNo
         eventRequest.coupon = segmentifyObject.coupon
         if segmentifyObject.lang != nil {
             eventRequest.lang = segmentifyObject.lang
@@ -2118,6 +2117,11 @@ public class SegmentifyManager : NSObject {
 
     //Checkout Purchase Event
     open func sendPurchase(totalPrice : NSNumber, productList:[Any], orderNo : String?,lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
+        sendPurchase(totalPrice: totalPrice, productList: productList, orderNo: orderNo, coupon: nil, lang: lang, params: params, callback: callback)
+    }
+
+    //Checkout Purchase Event with the coupon used in the order
+    open func sendPurchase(totalPrice : NSNumber, productList:[Any], orderNo : String?, coupon : String?, lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
         eventRequest.eventName = SegmentifyManager.checkoutEventName
         eventRequest.totalPrice = totalPrice
         eventRequest.products = productList
@@ -2132,10 +2136,8 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if let orderNo = orderNo {
-            eventRequest.orderNo = orderNo
-        }
-        eventRequest.coupon = nil
+        eventRequest.orderNo = orderNo
+        eventRequest.coupon = coupon
         
         if let lang = lang {
             eventRequest.lang = lang

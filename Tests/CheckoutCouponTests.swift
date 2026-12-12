@@ -82,6 +82,56 @@ final class CheckoutCouponTests: XCTestCase {
         XCTAssertNil(sentRequest["coupon"])
     }
 
+    func testPurchaseWithoutOrderNoAfterOrderPurchaseSendsNoOrderNo() {
+        _ = captureEvent {
+            self.manager.sendPurchase(segmentifyObject: self.makeCheckout(orderNo: "ORDER-7", coupon: "SAVE10")) { _ in }
+        }
+
+        let sentRequest = captureEvent {
+            self.manager.sendPurchase(segmentifyObject: self.makeCheckout(orderNo: nil, coupon: nil)) { _ in }
+        }
+
+        XCTAssertNil(sentRequest["orderNo"])
+    }
+
+    func testWhitespaceCouponSendsNoCouponKey() {
+        let sentRequest = captureEvent {
+            self.manager.sendPurchase(segmentifyObject: self.makeCheckout(orderNo: "ORDER-8", coupon: "  ")) { _ in }
+        }
+
+        XCTAssertNil(sentRequest["coupon"])
+    }
+
+    func testCouponIsTrimmed() {
+        let sentRequest = captureEvent {
+            self.manager.sendPurchase(segmentifyObject: self.makeCheckout(orderNo: "ORDER-9", coupon: " SAVE10 ")) { _ in }
+        }
+
+        XCTAssertEqual(sentRequest["coupon"] as? String, "SAVE10")
+    }
+
+    func testPurchaseWithoutModelCarriesCoupon() {
+        let sentRequest = captureEvent {
+            self.manager.sendPurchase(totalPrice: 100, productList: [["productId": "p1", "quantity": 1, "price": 100]], orderNo: "ORDER-10", coupon: "SAVE10", lang: nil, params: nil) { _ in }
+        }
+
+        XCTAssertEqual(sentRequest["coupon"] as? String, "SAVE10")
+        XCTAssertEqual(sentRequest["orderNo"] as? String, "ORDER-10")
+    }
+
+    func testLegacyPurchaseAfterCouponPurchaseSendsNoCouponOrStaleOrderNo() {
+        _ = captureEvent {
+            self.manager.sendPurchase(segmentifyObject: self.makeCheckout(orderNo: "ORDER-11", coupon: "SAVE10")) { _ in }
+        }
+
+        let sentRequest = captureEvent {
+            self.manager.sendPurchase(totalPrice: 100, productList: [["productId": "p1", "quantity": 1, "price": 100]], orderNo: nil, lang: nil, params: nil) { _ in }
+        }
+
+        XCTAssertNil(sentRequest["coupon"])
+        XCTAssertNil(sentRequest["orderNo"])
+    }
+
     private func makeCheckout(orderNo: String?, coupon: String?) -> CheckoutModel {
         let checkout = CheckoutModel()
         checkout.totalPrice = 100

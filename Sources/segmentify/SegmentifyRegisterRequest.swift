@@ -452,7 +452,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["orderNo"] = nil
         }
 
-        if isPurchase, let coupon = coupon, !coupon.isEmpty {
+        if isPurchase, let coupon = coupon?.trimmingCharacters(in: .whitespacesAndNewlines), !coupon.isEmpty {
             dictionary["coupon"] = coupon
         } else {
             dictionary["coupon"] = nil
