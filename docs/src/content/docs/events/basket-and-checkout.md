@@ -49,6 +49,8 @@ checkout.currency = "EUR"
 
 Each item of `productList` is a dictionary with `productId`, `quantity` and `price`.
 
+`sendPurchase(totalPrice:productList:orderNo:coupon:lang:params:callback:)` takes the same values without a `CheckoutModel`.
+
 Then call the method for the step the user is on:
 
 ```swift
@@ -59,6 +61,7 @@ manager.sendCustomerInformation(segmentifyObject: checkout) { recommendations in
 manager.sendPaymentInformation(segmentifyObject: checkout) { recommendations in }    // payment step
 
 checkout.orderNo = "ORDER-98765"
+checkout.coupon = "SAVE10"                                                            // optional: coupon used in the order
 manager.sendPurchase(segmentifyObject: checkout) { recommendations in }              // order completed
 ```
 
@@ -74,6 +77,7 @@ manager.sendPurchase(segmentifyObject: checkout) { recommendations in }         
 | `totalPrice` | Yes | Total of the basket or order. |
 | `productList` | Yes | The products, each with `productId`, `quantity` and `price`. |
 | `orderNo` | For purchase | Your order number. |
+| `coupon` | No | The coupon code the shopper used in the order. Sent with `sendPurchase` only; it lets coupon pools count the code as used. A blank value is not sent. |
 
 ## Rules
 

@@ -46,6 +46,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
     var basketID:String?
     var quantity:NSNumber?
     var orderNo:String?
+    var coupon:String?
     var products:[Any]?
     var checkoutStep:String?
     var username:String?
@@ -172,6 +173,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
         self.basketID = nil
         self.quantity = nil
         self.orderNo = nil
+        self.coupon = nil
         self.products = nil
         self.checkoutStep = nil
         self.username = nil
@@ -443,10 +445,17 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["favoritesList"] = nil
         }
 
-        if self.eventName == "CHECKOUT" && basketStep != nil {
+        let isPurchase = self.eventName == "CHECKOUT" && checkoutStep == SegmentifyManager.paymentPurchaseStep
+        if (self.eventName == "CHECKOUT" && basketStep != nil) || isPurchase {
             dictionary["orderNo"] = orderNo
         } else {
             dictionary["orderNo"] = nil
+        }
+
+        if isPurchase, let coupon = coupon?.trimmingCharacters(in: .whitespacesAndNewlines), !coupon.isEmpty {
+            dictionary["coupon"] = coupon
+        } else {
+            dictionary["coupon"] = nil
         }
         
         if self.eventName == "USER_OPERATIONS" && self.userOperationStep != nil {
