@@ -24,7 +24,7 @@ The app uses the Segmentify Playground account, the same one as the Android demo
 
 These are production endpoints: what the app sends is real traffic on that account.
 
-Push still uses the Firebase project and bundle id of `Demo/native-push-app` (`GoogleService-Info.plist`), which belongs to another account; push for the playground account is not set up yet.
+Push uses the Firebase project `segmentify-playground` (`GoogleService-Info.plist`), which is the project the playground account's push settings name, with the bundle id of `Demo/native-push-app`. Two things are still missing before a notification can arrive: an APNs auth key in that Firebase project, and the account's "Mobile & App" push settings in the panel.
 
 ## Shop
 

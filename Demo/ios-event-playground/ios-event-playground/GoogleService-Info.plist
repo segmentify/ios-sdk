@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyC895s9wAjhURAUrXD520P86-x3pa7e4A4</string>
+	<string>AIzaSyBoi2z6PbiJa4cfLUQvJ-jDGAI8JvcEBGE</string>
 	<key>GCM_SENDER_ID</key>
-	<string>602761832656</string>
+	<string>1022423379321</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.segmentify.push.native-push-app</string>
 	<key>PROJECT_ID</key>
-	<string>spm-ios-push-segmentify</string>
+	<string>segmentify-playground</string>
 	<key>STORAGE_BUCKET</key>
-	<string>spm-ios-push-segmentify.firebasestorage.app</string>
+	<string>segmentify-playground.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:602761832656:ios:27bad30f23261cb471d6d5</string>
+	<string>1:1022423379321:ios:e2f48e5295538a383593a8</string>
 </dict>
 </plist>
