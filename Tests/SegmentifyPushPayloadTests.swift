@@ -167,6 +167,8 @@ final class SegmentifyPushPayloadTests: XCTestCase {
         let expected = try String(contentsOf: versionFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         XCTAssertNotEqual(SDKVersion.value, "unknown")
         XCTAssertEqual(json["sdkVersion"] as? String, expected)
+        // Added to what is sent, not written to the app's object (SFY-28804).
+        XCTAssertNil(model.sdkVersion)
     }
 
     func testSubscriptionBodyOfOtherTypesHasNoSdkVersion() throws {

@@ -167,4 +167,19 @@ final class CheckoutCouponTests: XCTestCase {
             return (response, data)
         }
     }
+
+    // Every event starts with resetEventFields (SFY-28804): the fork's fields must
+    // be in it, or a coupon or wishlist step would go out with the next event.
+    func testStartingAnEventClearsTheCouponAndTheWishlistFields() {
+        let request = SegmentifyRegisterRequest()
+        request.coupon = "SAVE10"
+        request.wishlistStep = "add"
+        request.favoritesList = ["p1"]
+
+        request.resetEventFields()
+
+        XCTAssertNil(request.coupon)
+        XCTAssertNil(request.wishlistStep)
+        XCTAssertNil(request.favoritesList)
+    }
 }
