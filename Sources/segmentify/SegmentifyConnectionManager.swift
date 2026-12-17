@@ -77,6 +77,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
     static func dataTask(
         on session: URLSession,
         with request: URLRequest,
+        redactingBodies: Bool = false,
         completionHandler: @escaping (Data?, URLResponse?, Error?) -> Void
     ) -> URLSessionDataTask? {
         sessionLock.lock()
@@ -84,7 +85,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         guard session === self.session else {
             return nil
         }
-        return session.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request, completionHandler))
+        return session.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request, redactingBodies: redactingBodies, completionHandler))
     }
 
     /// Only tests change the protocol classes: requests still running on the
@@ -233,6 +234,74 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
             return
         }
         dataTask.resume()
+    }
+
+    // MARK: Coupon claim (SFY-28188)
+
+    static let couponClaimPath = "/coupon/claim/v1.json"
+    static let couponClaimTokenPath = "/coupon/claim-token/v1.json"
+
+    /// POSTs `body` as JSON to `path` of the data center, once: no retry, and
+    /// not through the event queue.
+    ///
+    /// The headers are those of an event (Origin, User-Agent, content type),
+    /// because the backend accepts a claim token only from the origin it was
+    /// issued for. Nothing of the request or the answer is logged or shown to
+    /// the request observer: the body carries a claim token and the answer a
+    /// coupon code.
+    ///
+    /// `completion` is called exactly once, on a background queue, with the
+    /// answer's JSON object, or nil for no connection, a non-2xx status or a
+    /// body that is not a JSON object.
+    func postPrivately(
+        path: String,
+        body: [String: String],
+        dataCenterUrl: String,
+        apiKey: String,
+        subdomain: String,
+        completion: @escaping (_ answer: [String: Any]?) -> Void
+    ) {
+        guard let url = URL(string: "\(dataCenterUrl)\(path)?apiKey=\(apiKey)"),
+              let data = try? JSONSerialization.data(withJSONObject: body, options: []) else {
+            log("Request to \(path) not sent: invalid URL or body")
+            completion(nil)
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(subdomain, forHTTPHeaderField: "Origin")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        SegmentifyUserAgent.apply(to: &request)
+        request.timeoutInterval = TimeInterval(SegmentifyConnectionManager.timeoutInterval)
+        request.httpBody = data
+        log("Request to \(path)")
+
+        let session = SegmentifyConnectionManager.urlSession
+        let task = SegmentifyConnectionManager.dataTask(on: session, with: request, redactingBodies: true) { data, response, error in
+            if let error = error {
+                self.log("Request to \(path) failed : \((error as? URLError)?.code.rawValue ?? -1)")
+                completion(nil)
+                return
+            }
+            guard let status = (response as? HTTPURLResponse)?.statusCode else {
+                self.log("Request to \(path) got no response")
+                completion(nil)
+                return
+            }
+            self.log("Request to \(path) answered HTTP \(status)")
+            guard (200...299).contains(status) else {
+                completion(nil)
+                return
+            }
+            let answer = data.flatMap { try? JSONSerialization.jsonObject(with: $0, options: []) } as? [String: Any]
+            completion(answer)
+        }
+        guard let task = task else {
+            completion(nil)
+            return
+        }
+        task.resume()
     }
 
     /// The server could not handle the request right now: its own errors (5xx),
