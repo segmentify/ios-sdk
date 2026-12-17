@@ -3,7 +3,11 @@ Segmentify  SDK for sending events and rendering recommendations for iOS based d
 
 > **Supports iOS 13 and higher devices.**
 
-> **Current Version 1.5.0**
+> **Current Version 1.7.0**
+
+## Documentation
+
+The full documentation (installation, events, recommendations, search, push notifications and troubleshooting) is at [ios-sdk-docs.segmentify.com](https://ios-sdk-docs.segmentify.com/). Its source is in the [`docs/`](docs/) folder of this repository.
 
 ## Installation and Usage
 You can directly use Swift Package Manager to add and use Segmentify in your project. 

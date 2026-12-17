@@ -40,6 +40,7 @@ public class SegmentifyManager : NSObject {
     static let userLogoutCdpEventName = "USER_LOGOUT"
     static let userSubscribeEventName = "USER_SUBSCRIBE"
     static let userUnsubscribeEventName = "USER_UNSUBSCRIBE"
+    static let wishlistEventName = "WISHLIST"
     
     // commons CheckoutStepValue; "customer" made gandalf reject the whole call (SFY-29151).
     static let customerInformationStep = "customer-info"
@@ -54,7 +55,12 @@ public class SegmentifyManager : NSObject {
     static let impressionStep = "impression"
     static let widgetViewStep = "widget-view"
     static let clickStep = "click"
+    static let pushStep = "push"
     static let searchStep = "search"
+    static let wishlistAddStep = "add"
+    static let wishlistRemoveStep = "remove"
+    static let wishlistDetailStep = "detail"
+    static let wishlistViewFavoritesStep = "view-favorites"
     static let startIndex = 0
     
     private var params : Dictionary<AnyHashable, Any>?
@@ -1023,7 +1029,7 @@ public class SegmentifyManager : NSObject {
         // What is sent is read from the app's object now: the object is not
         // written to, and what the app does with it while the request waits
         // does not change the subscription (SFY-28804).
-        guard var subscription = SegmentifyManager.pushPayload(of: segmentifyObject) else {
+        guard var subscription = SegmentifyManager.subscriptionPayload(for: segmentifyObject) else {
             SegmentifyLog.log("Error - the notification could not be written as JSON")
             return
         }
@@ -1097,9 +1103,9 @@ public class SegmentifyManager : NSObject {
             
             let model  = InteractionModel()
             model.instanceId = instanceId
-            model.interactionId = instanceId
+            model.interactionId = segmentifyObject.interactionId ?? instanceId
 
-            sendClick(segmentifyObject: model)
+            sendPushClick(segmentifyObject: model)
         }
 
         guard var request = pushRequest(path: "/native/interaction/notification") else {
@@ -1130,6 +1136,62 @@ public class SegmentifyManager : NSObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         SegmentifyUserAgent.apply(to: &request)
         return request
+    }
+
+    open func handlePushReceived(_ payload: SegmentifyPushPayload) {
+        sendPushInteraction(payload: payload, type: .VIEW)
+    }
+
+    open func handlePushClicked(_ payload: SegmentifyPushPayload) {
+        sendPushInteraction(payload: payload, type: .CLICK)
+    }
+
+    private func sendPushInteraction(payload: SegmentifyPushPayload, type: NotificationType) {
+        guard let model = SegmentifyManager.pushInteractionModel(payload: payload, type: type) else {
+            print("Error - push payload has no instanceId, push \(type.rawValue) event is not sent")
+            return
+        }
+        sendNotificationInteraction(segmentifyObject: model)
+    }
+
+    static func pushInteractionModel(payload: SegmentifyPushPayload, type: NotificationType) -> NotificationModel? {
+        guard let instanceId = payload.instanceId else {
+            return nil
+        }
+        let model = NotificationModel()
+        model.type = type
+        model.instanceId = instanceId
+        model.providerType = payload.providerType
+        return model
+    }
+
+    /// The subscription as it is sent: the notification read once, with the SDK
+    /// version only on a permission (registration) request (SFY-24752). The app's
+    /// object is not written to (SFY-28804).
+    static func subscriptionPayload(for segmentifyObject: NotificationModel) -> [String: Any]? {
+        guard var payload = SegmentifyManager.pushPayload(of: segmentifyObject) else {
+            return nil
+        }
+        if let sdkVersion = SegmentifyManager.registrationSdkVersion(for: segmentifyObject.type) {
+            payload["sdkVersion"] = sdkVersion
+        } else {
+            payload.removeValue(forKey: "sdkVersion")
+        }
+        return payload
+    }
+
+    static func subscriptionBody(for segmentifyObject: NotificationModel) -> Data? {
+        guard let payload = subscriptionPayload(for: segmentifyObject) else {
+            return nil
+        }
+        return try? JSONSerialization.data(withJSONObject: payload, options: [])
+    }
+
+    static func registrationSdkVersion(for type: NotificationType?) -> String? {
+        guard type == .PERMISSION_INFO else {
+            return nil
+        }
+        return SegmentifyManager.sdkVersion
     }
 
     open func getTrackingParameters()->UtmModel{
@@ -1441,9 +1503,9 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if segmentifyObject.orderNo != nil {
-            eventRequest.orderNo = segmentifyObject.orderNo
-        }
+        // Assign every time: the request is shared, so keeping the old value would resend the previous order's number.
+        eventRequest.orderNo = segmentifyObject.orderNo
+        eventRequest.coupon = segmentifyObject.coupon
         if segmentifyObject.lang != nil {
             eventRequest.lang = segmentifyObject.lang
         }
@@ -1665,6 +1727,87 @@ public class SegmentifyManager : NSObject {
         }
         
         setIDAndSendEvent()
+    }
+
+    open func sendWishlist(segmentifyObject : WishlistModel) {
+        let step = segmentifyObject.step
+        let productSteps = [SegmentifyManager.wishlistAddStep, SegmentifyManager.wishlistRemoveStep, SegmentifyManager.wishlistDetailStep]
+        if step == SegmentifyManager.wishlistViewFavoritesStep {
+            guard segmentifyObject.favoritesList != nil else {
+                print("Error - you must fill favoritesList before accessing sendWishlist event method with step view-favorites")
+                return
+            }
+        } else {
+            guard let step = step, productSteps.contains(step) else {
+                print("Error - you must fill step with add, remove, detail or view-favorites before accessing sendWishlist event method")
+                return
+            }
+            guard let productId = segmentifyObject.productId, !productId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                print("Error - you must fill productId before accessing sendWishlist event method with step \(step)")
+                return
+            }
+        }
+
+        beginEvent(SegmentifyManager.wishlistEventName)
+        eventRequest.instanceId = nil
+        eventRequest.interactionId = nil
+        eventRequest.wishlistStep = step
+        eventRequest.productID = segmentifyObject.productId
+        eventRequest.favoritesList = segmentifyObject.favoritesList
+
+        if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
+            eventRequest.userID = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
+        } else {
+            if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
+                self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
+            }
+        }
+
+        if segmentifyObject.lang != nil {
+            eventRequest.lang = segmentifyObject.lang
+        }
+        if segmentifyObject.currency != nil {
+            eventRequest.currency = segmentifyObject.currency
+        }
+        if segmentifyObject.region != nil {
+            eventRequest.region = segmentifyObject.region
+        }
+        if self.clickedBanners.count > 0 {
+            var clickedBannerArray = [Any]()
+            self.clickedBanners.forEach {
+                clickedBanner in
+                clickedBannerArray.append(clickedBanner.nsDictionary)
+            }
+            eventRequest.activeBanners = clickedBannerArray
+        }
+
+        setIDAndSendEvent()
+    }
+
+    open func sendWishlistAdd(productId : String) {
+        sendWishlistProductStep(step: SegmentifyManager.wishlistAddStep, productId: productId)
+    }
+
+    open func sendWishlistRemove(productId : String) {
+        sendWishlistProductStep(step: SegmentifyManager.wishlistRemoveStep, productId: productId)
+    }
+
+    open func sendWishlistDetail(productId : String) {
+        sendWishlistProductStep(step: SegmentifyManager.wishlistDetailStep, productId: productId)
+    }
+
+    open func sendWishlistViewFavorites(favoritesList : [String]) {
+        let wishlistModel = WishlistModel()
+        wishlistModel.step = SegmentifyManager.wishlistViewFavoritesStep
+        wishlistModel.favoritesList = favoritesList
+        sendWishlist(segmentifyObject: wishlistModel)
+    }
+
+    private func sendWishlistProductStep(step : String, productId : String) {
+        let wishlistModel = WishlistModel()
+        wishlistModel.step = step
+        wishlistModel.productId = productId
+        sendWishlist(segmentifyObject: wishlistModel)
     }
     
     //Product View Event
@@ -1969,6 +2112,23 @@ public class SegmentifyManager : NSObject {
         eventRequest.userOperationStep = SegmentifyManager.widgetViewStep
     }
     
+    func sendPushClick(segmentifyObject : InteractionModel) {
+        beginEvent(SegmentifyManager.interactionEventName)
+        eventRequest.type = SegmentifyManager.pushStep
+        eventRequest.instanceId = segmentifyObject.instanceId
+        eventRequest.interactionId = segmentifyObject.interactionId
+
+        if UserDefaults.standard.object(forKey: "UserSentUserId") != nil {
+            eventRequest.userID = UserDefaults.standard.object(forKey: "UserSentUserId") as? String
+        } else {
+            if UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") != nil {
+                self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
+            }
+        }
+
+        setIDAndSendEvent()
+    }
+
     func sendClick(segmentifyObject : InteractionModel) {
         beginEvent(SegmentifyManager.interactionEventName)
         eventRequest.userOperationStep = SegmentifyManager.clickStep
@@ -2107,6 +2267,11 @@ public class SegmentifyManager : NSObject {
 
     //Checkout Purchase Event
     open func sendPurchase(totalPrice : NSNumber, productList:[Any], orderNo : String?,lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
+        sendPurchase(totalPrice: totalPrice, productList: productList, orderNo: orderNo, coupon: nil, lang: lang, params: params, callback: callback)
+    }
+
+    //Checkout Purchase Event with the coupon used in the order
+    open func sendPurchase(totalPrice : NSNumber, productList:[Any], orderNo : String?, coupon : String?, lang :String?,  params :[String:AnyObject]?, callback: @escaping (_ recommendation: [RecommendationModel]) -> Void) {
         beginEvent(SegmentifyManager.checkoutEventName)
         eventRequest.totalPrice = totalPrice
         eventRequest.products = productList
@@ -2121,9 +2286,8 @@ public class SegmentifyManager : NSObject {
                 self.eventRequest.userID = UserDefaults.standard.object(forKey: "SEGMENTIFY_USER_ID") as? String
             }
         }
-        if let orderNo = orderNo {
-            eventRequest.orderNo = orderNo
-        }
+        eventRequest.orderNo = orderNo
+        eventRequest.coupon = coupon
         
         if let lang = lang {
             eventRequest.lang = lang

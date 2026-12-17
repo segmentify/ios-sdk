@@ -60,4 +60,26 @@ final class CdpEventPayloadShapeTests: XCTestCase {
         XCTAssertFalse(json.contains("\"channel\" : \"apns\""))
         XCTAssertFalse(json.contains("\"channel\":\"ios_push\""))
     }
+
+    func testUserTraitsTagsAreJsonArrays() throws {
+        let traits = withConsentDefaults([
+            "email": "user@example.com",
+            "tags": ["VIP", "Newsletter"],
+            "tagsRemove": ["Churn risk"],
+        ])
+
+        let request = SegmentifyRegisterRequest()
+        request.apiKey = "test-api-key"
+        request.eventName = CdpEventName.userTraits
+        request.userTraitsProperties = traits
+
+        let body = try JSONSerialization.data(withJSONObject: request.toDictionary(), options: [])
+        let json = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        let properties = json?["properties"] as? [String: Any]
+
+        XCTAssertEqual(json?["name"] as? String, "USER_TRAITS")
+        XCTAssertEqual(properties?["tags"] as? [String], ["VIP", "Newsletter"])
+        XCTAssertEqual(properties?["tagsRemove"] as? [String], ["Churn risk"])
+        XCTAssertEqual(properties?["email"] as? String, "user@example.com")
+    }
 }

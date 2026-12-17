@@ -29,7 +29,10 @@ let package = Package(
             name: "SegmentifyTests",
             dependencies: ["Segmentify"],
             path: "Tests",
-            resources: [.copy("Fixtures")]
+            resources: [
+                .copy("Fixtures"),
+                .copy("TestSupport/push-fixtures")
+            ]
         )
     ]
 )

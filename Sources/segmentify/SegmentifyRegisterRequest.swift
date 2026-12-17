@@ -41,9 +41,12 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
     var totalPrice:NSNumber?
     var inStock:Bool?
     var basketStep:String?
+    var wishlistStep:String?
+    var favoritesList:[String]?
     var basketID:String?
     var quantity:NSNumber?
     var orderNo:String?
+    var coupon:String?
     var products:[Any]?
     var checkoutStep:String?
     var username:String?
@@ -186,6 +189,10 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
         totalPrice = nil
         orderNo = nil
         products = nil
+        coupon = nil
+        // wishlist
+        wishlistStep = nil
+        favoritesList = nil
         // user
         userOperationStep = nil
         externalId = nil
@@ -230,9 +237,12 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
         self.totalPrice = nil
         self.inStock = nil
         self.basketStep = nil
+        self.wishlistStep = nil
+        self.favoritesList = nil
         self.basketID = nil
         self.quantity = nil
         self.orderNo = nil
+        self.coupon = nil
         self.products = nil
         self.checkoutStep = nil
         self.username = nil
@@ -354,7 +364,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["subCategory"] = subCategory as Any?
         }
 
-        if self.eventName == "PRODUCT_VIEW" || self.eventName == "BASKET_OPERATIONS" {
+        if self.eventName == "PRODUCT_VIEW" || self.eventName == "BASKET_OPERATIONS" || self.eventName == "WISHLIST" {
             dictionary["productId"] = productID as Any?
         } else {
             dictionary["productId"] = nil
@@ -495,12 +505,29 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             dictionary["step"] = self.basketStep
         }
 
+        if self.eventName == "WISHLIST" && wishlistStep != nil {
+            dictionary["step"] = self.wishlistStep
+        }
+
+        if self.eventName == "WISHLIST" && favoritesList != nil {
+            dictionary["favoritesList"] = self.favoritesList
+        } else {
+            dictionary["favoritesList"] = nil
+        }
+
+        let isPurchase = self.eventName == "CHECKOUT" && checkoutStep == SegmentifyManager.paymentPurchaseStep
         // Not tied to basketStep: that is a basket event's field, and a checkout
         // only had one when a basket event had been sent before it (SFY-28804).
         if self.eventName == "CHECKOUT" {
             dictionary["orderNo"] = orderNo
         } else {
             dictionary["orderNo"] = nil
+        }
+
+        if isPurchase, let coupon = coupon?.trimmingCharacters(in: .whitespacesAndNewlines), !coupon.isEmpty {
+            dictionary["coupon"] = coupon
+        } else {
+            dictionary["coupon"] = nil
         }
         
         if self.eventName == "USER_OPERATIONS" && self.userOperationStep != nil {
@@ -666,7 +693,7 @@ public class SegmentifyRegisterRequest : NSObject,SegmentifyRequestProtocol {
             }
         }
         
-        if self.eventName == "PRODUCT_VIEW" || self.eventName == "CHECKOUT" || self.eventName == "BASKET_OPERATIONS" {
+        if self.eventName == "PRODUCT_VIEW" || self.eventName == "CHECKOUT" || self.eventName == "BASKET_OPERATIONS" || self.eventName == "WISHLIST" {
             if self.activeBanners != nil{
                 dictionary["activeBanners"] = activeBanners as Any?
             } else {
