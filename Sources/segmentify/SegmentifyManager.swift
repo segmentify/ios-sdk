@@ -1742,7 +1742,7 @@ public class SegmentifyManager : NSObject {
                 print("Error - you must fill step with add, remove, detail or view-favorites before accessing sendWishlist event method")
                 return
             }
-            guard let productId = segmentifyObject.productId, !productId.isEmpty else {
+            guard let productId = segmentifyObject.productId, !productId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 print("Error - you must fill productId before accessing sendWishlist event method with step \(step)")
                 return
             }

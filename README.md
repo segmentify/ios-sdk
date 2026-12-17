@@ -3,7 +3,7 @@ Segmentify  SDK for sending events and rendering recommendations for iOS based d
 
 > **Supports iOS 13 and higher devices.**
 
-> **Current Version 1.5.0**
+> **Current Version 1.7.0**
 
 ## Documentation
 

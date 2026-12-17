@@ -75,6 +75,16 @@ final class WishlistEventTests: XCTestCase {
         }
     }
 
+    func testWishlistRemoveWithBlankProductIdIsNotSent() {
+        let model = WishlistModel()
+        model.step = "remove"
+        model.productId = "   "
+
+        assertNoEventSent {
+            self.manager.sendWishlist(segmentifyObject: model)
+        }
+    }
+
     func testWishlistViewFavoritesWithoutFavoritesListIsNotSent() {
         let model = WishlistModel()
         model.step = "view-favorites"
