@@ -4,7 +4,7 @@ import Segmentify
 
 /// SFY-28913: host apps can build a `SegmentifyError` in their own tests, as
 /// they can build a `SegmentifyException` on Android.
-final class PublicAPITests: XCTestCase {
+final class PublicErrorAPITests: XCTestCase {
     func testHostAppsCanCreateASegmentifyError() {
         let error = SegmentifyError(message: "offline", httpStatus: 503, statusCode: "NO_SESSIONID", underlyingError: URLError(.notConnectedToInternet))
 
