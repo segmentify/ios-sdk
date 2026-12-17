@@ -11,15 +11,15 @@ public class SearchCampaignModel : NSObject {
     }
     public override init() {}
     
-        var instanceId : String?
-        var name:String?
-        var status:String?
-        var devices:[String]?
-        var searchDelay:Int?
-        var minCharacterCount:Int?
-        var searchUrlPrefix:String?
-        var mobileItemCount:Int?
-        var stringSearchAssetTextMap = [String:SearchAssetTextModel]()
+        public var instanceId : String?
+        public var name:String?
+        public var status:String?
+        public var devices:[String]?
+        public var searchDelay:Int?
+        public var minCharacterCount:Int?
+        public var searchUrlPrefix:String?
+        public var mobileItemCount:Int?
+        public var stringSearchAssetTextMap = [String:SearchAssetTextModel]()
     
     
     public init(instanceId : String?,name:String?,status:String?,devices:[String]?,searchDelay:Int?,minCharacterCount:Int?,searchUrlPrefix:String?,mobileItemCount:Int?,stringSearchAssetTextMap: [String:SearchAssetTextModel] ) {

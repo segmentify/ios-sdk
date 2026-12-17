@@ -50,6 +50,11 @@ final class CdpEventService {
         self.dispatcher = dispatcher
     }
 
+    /// Forgets the profile last sent: the next identify is sent whatever it holds.
+    func forgetProfile() {
+        profileStore.forgetSnapshot()
+    }
+
     /// Sends a CDP event. Empty payloads are ignored. `completion` is invoked
     /// once the transport settles (success or failure).
     func send(name: String, properties: [String: Any], completion: (() -> Void)? = nil) {
@@ -108,6 +113,13 @@ final class CdpEventService {
 
         let dispatcher = self.dispatcher
         sessionResolver.resolveCdpSession { userId, sessionId in
+            // The backend rejects an event without a session id; report the
+            // failure instead of sending it.
+            guard let sessionId = sessionId, !sessionId.isEmpty else {
+                onResult(false)
+                return
+            }
+
             let request = requestBuilder.makeCdpRequest()
             request.eventName = name
             request.userTraitsProperties = properties

@@ -15,14 +15,44 @@ Minimum deployment target: **iOS 15**
 
 ## Configuration
 
-Segmentify + push settings match `Demo/native-push-app` (required for Firebase push with bundle `com.segmentify.push.native-push-app`):
+The app uses the Segmentify Playground account, the same one as the Android demo (`Configuration/SegmentifyPushConfiguration.swift`):
 
-- API URL: `https://gandalf-qa.segmentify.com`
-- Push URL: `https://gimli-qa.segmentify.com`
-- Domain: `demo.segmentify.com`
-- API key: `5c571072-068e-40c5-8dbc-d8448158de19`
+- Events: `https://per2.segmentify.com`
+- Push: `https://psh2.segmentify.com`
+- Domain: `playground.segmentify.com`
+- API key: `6ad184bc-1561-432c-9422-fc862a8ee59a`
 
-Use the `GoogleService-Info.plist` from `Demo/native-push-app/native-push-app` (already included).
+These are production endpoints: what the app sends is real traffic on that account.
+
+Push uses the Firebase project `segmentify-playground` (`GoogleService-Info.plist`), which is the project the playground account's push settings name, with the bundle id of `Demo/native-push-app`. Two things are still missing before a notification can arrive: an APNs auth key in that Firebase project, and the account's "Mobile & App" push settings in the panel.
+
+## Shop
+
+Home, category, product, basket, checkout and order placed. Products come from recommendation responses (the SDK has no call that lists a catalog), so a screen whose page has no active campaign on the account says so and stays empty. Each step sends the events of the shared screen list; nothing is asked for and nothing is charged at checkout.
+
+## Search
+
+The Search tab is the search box: last searches and popular products when it is empty, results while typing. Submitting a query opens its results page with sorting and filters. Both need a search campaign on the account and say so when nothing comes back.
+
+## Account
+
+The Account tab registers or signs in a made-up user: there are no real accounts and no password, and what is typed goes to the playground account. Each step sends the user event and the CDP event (register, login and identify, update, logout). "Consent and subscriptions" has a switch per channel; a switch subscribes or unsubscribes the user and sends the consents as user traits. SMS, WhatsApp and call need a phone number on the profile.
+
+## Developer drawer
+
+The "Developer" button opens what a tester needs without a proxy:
+
+- the user id and session id, and "Start over as a new user" (`SegmentifyManager.resetIdentity()`),
+- every HTTP request of the SDK with each retry as its own row; a row opens to what was sent and what came back,
+- the SDK calls the screens made and what their callbacks reported.
+
+## Tests
+
+The demo's own logic lives in the `DemoKit` package next to the project:
+
+```
+swift test --package-path Demo/ios-event-playground/DemoKit
+```
 
 ## Features
 

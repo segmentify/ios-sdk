@@ -14,15 +14,15 @@ final class CdpUnsubscribePayloadTests: XCTestCase {
             ),
             (
                 CdpUnsubscribePayload(channel: .whatsapp, phoneNumber: "+905551112233"),
-                ["channel": "whatsapp", "phoneNumber": "+905551112233"]
+                ["channel": "whatsapp", "phone": "+905551112233"]
             ),
             (
                 CdpUnsubscribePayload(channel: .sms, phoneNumber: "+905551112233"),
-                ["channel": "sms", "phoneNumber": "+905551112233"]
+                ["channel": "sms", "phone": "+905551112233"]
             ),
             (
                 CdpUnsubscribePayload(channel: .call, phoneNumber: "+905551112233"),
-                ["channel": "call", "phoneNumber": "+905551112233"]
+                ["channel": "call", "phone": "+905551112233"]
             ),
         ]
 
@@ -47,7 +47,7 @@ final class CdpUnsubscribePayloadTests: XCTestCase {
 
         XCTAssertEqual(dictionary["name"] as? String, "USER_UNSUBSCRIBE")
         XCTAssertEqual(properties?["channel"] as? String, "whatsapp")
-        XCTAssertEqual(properties?["phoneNumber"] as? String, "+905551112233")
+        XCTAssertEqual(properties?["phone"] as? String, "+905551112233")
         XCTAssertNil(properties?["email"])
     }
 }

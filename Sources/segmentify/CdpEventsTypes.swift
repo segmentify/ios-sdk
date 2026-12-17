@@ -10,6 +10,8 @@ public enum CdpChannel: String {
 
 public typealias CdpEventsPayload = [String: Any]
 
+/// The number is sent in the field `phone`, which is what the backend reads.
+/// It used to be sent as `phoneNumber`, which the backend ignores.
 public enum CdpSubscribePayload {
     case iosPush(pushSubscriptionId: String)
     case email(email: String, purpose: String)
@@ -33,17 +35,17 @@ public enum CdpSubscribePayload {
         case let .whatsapp(phoneNumber):
             return [
                 "channel": CdpChannel.whatsapp.rawValue,
-                "phoneNumber": phoneNumber,
+                "phone": phoneNumber,
             ]
         case let .sms(phoneNumber):
             return [
                 "channel": CdpChannel.sms.rawValue,
-                "phoneNumber": phoneNumber,
+                "phone": phoneNumber,
             ]
         case let .call(phoneNumber):
             return [
                 "channel": CdpChannel.call.rawValue,
-                "phoneNumber": phoneNumber,
+                "phone": phoneNumber,
             ]
         }
     }
@@ -67,7 +69,7 @@ public struct CdpUnsubscribePayload {
             dictionary["email"] = email
         }
         if let phoneNumber {
-            dictionary["phoneNumber"] = phoneNumber
+            dictionary["phone"] = phoneNumber
         }
 
         return dictionary

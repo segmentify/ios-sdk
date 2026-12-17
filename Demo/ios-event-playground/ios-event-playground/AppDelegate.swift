@@ -9,13 +9,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // Before the SDK is configured, so its first key request is in the drawer too.
+        Sdk.observeRequests()
         SegmentifyConfiguration.apply()
         FirebaseApp.configure()
 
         UNUserNotificationCenter.current().delegate = self
         Messaging.messaging().delegate = self
 
-        SegmentifyConfiguration.triggerInitialPageView()
+        // The Home tab sends the first page view (Demo/HomeView.swift).
         application.registerForRemoteNotifications()
         return true
     }

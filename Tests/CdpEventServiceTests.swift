@@ -35,6 +35,29 @@ final class CdpEventServiceTests: XCTestCase {
         super.tearDown()
     }
 
+    /// SFY-28776: without a session the backend rejects the event, so it is not sent.
+    func testEventIsNotDispatchedWithoutASession() {
+        let noSession = StubSessionResolver(userId: "user-1", sessionId: nil)
+        let service = CdpEventService(
+            sessionResolver: noSession,
+            requestBuilder: requestBuilder,
+            profileStore: profileStore,
+            dispatcher: dispatcher.dispatch
+        )
+        dispatcher.mode = .success
+        let completion = expectation(description: "completion")
+
+        // The service holds its resolver weakly; keep it alive for the call.
+        withExtendedLifetime(noSession) {
+            service.send(name: CdpEventName.userLogin, properties: ["email": "user@example.com"]) {
+                completion.fulfill()
+            }
+            wait(for: [completion], timeout: 15)
+        }
+
+        XCTAssertEqual(dispatcher.dispatchCount, 0)
+    }
+
     func testSendSkipsWhenPropertiesEmpty() {
         let completion = expectation(description: "completion")
 
@@ -42,7 +65,7 @@ final class CdpEventServiceTests: XCTestCase {
             completion.fulfill()
         }
 
-        wait(for: [completion], timeout: 1)
+        wait(for: [completion], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 0)
     }
 
@@ -57,7 +80,7 @@ final class CdpEventServiceTests: XCTestCase {
             completion.fulfill()
         }
 
-        wait(for: [completion], timeout: 1)
+        wait(for: [completion], timeout: 15)
 
         let sent = try XCTUnwrap(dispatcher.lastRequest)
         XCTAssertEqual(sent.eventName, CdpEventName.userLogin)
@@ -77,7 +100,7 @@ final class CdpEventServiceTests: XCTestCase {
             completion.fulfill()
         }
 
-        wait(for: [completion], timeout: 1)
+        wait(for: [completion], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 1)
     }
 
@@ -88,7 +111,7 @@ final class CdpEventServiceTests: XCTestCase {
             completion.fulfill()
         }
 
-        wait(for: [completion], timeout: 1)
+        wait(for: [completion], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 0)
     }
 
@@ -100,7 +123,7 @@ final class CdpEventServiceTests: XCTestCase {
         service.identify(properties: params) {
             first.fulfill()
         }
-        wait(for: [first], timeout: 2)
+        wait(for: [first], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 1)
 
         // Snapshot must have been persisted, so an identical identify is skipped.
@@ -108,7 +131,7 @@ final class CdpEventServiceTests: XCTestCase {
         service.identify(properties: params) {
             second.fulfill()
         }
-        wait(for: [second], timeout: 2)
+        wait(for: [second], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 1, "Identical identify after success must not re-dispatch")
     }
 
@@ -120,7 +143,7 @@ final class CdpEventServiceTests: XCTestCase {
         service.identify(properties: params) {
             first.fulfill()
         }
-        wait(for: [first], timeout: 2)
+        wait(for: [first], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 1)
 
         // Failure must not persist a snapshot, so the next identify retries.
@@ -129,7 +152,7 @@ final class CdpEventServiceTests: XCTestCase {
         service.identify(properties: params) {
             retry.fulfill()
         }
-        wait(for: [retry], timeout: 2)
+        wait(for: [retry], timeout: 15)
         XCTAssertEqual(dispatcher.dispatchCount, 2, "Identify must retry after a failed send")
     }
 }

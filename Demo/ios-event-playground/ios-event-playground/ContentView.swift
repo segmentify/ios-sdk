@@ -17,7 +17,8 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationView {
+        // Shown inside the Account tab's navigation stack (Demo/DemoRootView.swift).
+        Group {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     Text("Segmentify iOS Event Playground")
@@ -52,7 +53,7 @@ struct ContentView: View {
             }
             .background(Color.playgroundBackground)
         }
-        .navigationViewStyle(StackNavigationViewStyle())
+        .navigationTitle("Event playground")
         .task {
             if demoEvents.isEmpty {
                 demoEvents = SegmentifyEventRunner.makeDemoEvents(pushService: pushService)

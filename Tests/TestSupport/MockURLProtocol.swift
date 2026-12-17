@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 @testable import Segmentify
 
 final class MockURLProtocol: URLProtocol {
@@ -44,12 +45,15 @@ enum SegmentifyTestSupport {
         )
         _ = SegmentifyManager.logStatus(isVisible: false)
         SegmentifyConnectionManager.testing_protocolClasses = [MockURLProtocol.self]
+        // The production number of retries, without the seconds of waiting.
+        SegmentifyConnectionManager.eventRetryDelays = SegmentifyConnectionManager.defaultEventRetryDelays.map { _ in 0.01 }
         SegmentifyManager.sharedManager().testingPrepareNetworkSession()
     }
 
     static func resetTestNetworking() {
         SegmentifyManager.sharedManager().testingClearNetworkSession()
         SegmentifyConnectionManager.resetTestingURLSession()
+        SegmentifyConnectionManager.eventRetryDelays = SegmentifyConnectionManager.defaultEventRetryDelays
     }
 
     static func emptyEventResponse() throws -> Data {
@@ -73,6 +77,7 @@ enum SegmentifyTestSupport {
         UserDefaults.standard.removeObject(forKey: "UserSentUserId")
         UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_EMAIL")
         UserDefaults.standard.removeObject(forKey: "SEGMENTIFY_USERNAME")
+        SegmentifyIdentity.store(email: nil, username: nil)
     }
 
     static func httpResponse(for request: URLRequest, statusCode: Int = 200) -> HTTPURLResponse {
@@ -86,6 +91,30 @@ enum SegmentifyTestSupport {
 
     static func jsonData(_ object: Any) throws -> Data {
         try JSONSerialization.data(withJSONObject: object, options: [])
+    }
+
+    /// The JSON body of an event request. URLProtocol hands the body over as a
+    /// stream, so it is read from there when `httpBody` is nil.
+    static func requestBody(of request: URLRequest) -> [String: Any]? {
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 {
+                    break
+                }
+                data.append(buffer, count: count)
+            }
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    /// The `name` field of the event in the request body.
+    static func eventName(of request: URLRequest) -> String? {
+        requestBody(of: request)?["name"] as? String
     }
 
     static func sessionKeyHandler() -> (URLRequest) throws -> (HTTPURLResponse, Data) {
@@ -108,6 +137,23 @@ enum SegmentifyTestSupport {
                 return try eventHandler(request)
             }
             throw URLError(.unsupportedURL)
+        }
+    }
+}
+
+extension XCTestCase {
+    /// Polls instead of sleeping a fixed time: CI simulators stall for seconds.
+    ///
+    /// `state` is asked only when the wait times out and its answer goes into
+    /// the failure message. A later assertion would come too late: Xcode's log
+    /// showed only this one for the stalls of SFY-29824.
+    func waitUntil(_ what: String, timeout: TimeInterval = 15, state: (() -> String)? = nil, _ condition: @escaping () -> Bool) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        if !condition() {
+            XCTFail("timed out after \(Int(timeout)) s waiting for \(what)" + (state.map { "; \($0())" } ?? ""))
         }
     }
 }
