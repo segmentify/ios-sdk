@@ -5,6 +5,10 @@
 import Foundation
 
 public struct SegmentifyPushAction: Equatable {
+    /// The action identifiers of the `segmentify_1` / `segmentify_2` categories, by position:
+    /// `action0` is the first button of the push, `action1` the second (SFY-24754).
+    public static let identifiers = ["action0", "action1"]
+
     public let action: String
     public let title: String
     public let icon: String?
@@ -21,6 +25,11 @@ public struct SegmentifyPushAction: Equatable {
 }
 
 public struct SegmentifyPushPayload: Equatable {
+    /// `aps.category` of a push with buttons starts with this (SFY-24754).
+    public static let categoryPrefix = "segmentify_"
+    /// The categories the app registers: one button, two buttons.
+    public static let categories = ["segmentify_1", "segmentify_2"]
+
     public internal(set) var sgmVersion: String?
     public internal(set) var title: String
     public internal(set) var message: String
@@ -33,6 +42,10 @@ public struct SegmentifyPushPayload: Equatable {
     public internal(set) var dataCenterUrl: String?
     public internal(set) var userId: String?
     public internal(set) var actions: [SegmentifyPushAction]
+    /// The tracked link of each button, in the order of `actions` (`""` where a button has none).
+    public internal(set) var actionUrls: [String]
+    /// `aps.category`: `segmentify_1` or `segmentify_2` for a push with buttons.
+    public internal(set) var category: String?
     public internal(set) var providerType: ProviderType
 
     public var isV2: Bool {
@@ -41,6 +54,24 @@ public struct SegmentifyPushPayload: Equatable {
 
     public var targetUrl: String? {
         return deeplink ?? redirectUrl
+    }
+
+    /// Where the tapped button leads, for `response.actionIdentifier`: the button's deeplink,
+    /// else its tracked link (`actionUrls`), else its redirect URL. `nil` for a tap that is
+    /// not on a button of this push; open `targetUrl` then.
+    ///
+    /// The button is found by position: `action0` is `actions[0]`, as the categories number
+    /// the buttons. The backend builds `actions` and `actionUrls` from the same buttons, so
+    /// `actionUrls[n]` is the link of `actions[n]`.
+    public func buttonTargetUrl(for actionIdentifier: String) -> String? {
+        guard category?.hasPrefix(SegmentifyPushPayload.categoryPrefix) == true,
+              let index = SegmentifyPushAction.identifiers.firstIndex(of: actionIdentifier),
+              actions.indices.contains(index) else {
+            return nil
+        }
+        let button = actions[index]
+        let tracked = actionUrls.indices.contains(index) && !actionUrls[index].isEmpty ? actionUrls[index] : nil
+        return button.deeplink ?? tracked ?? button.redirectUrl
     }
 
     public init(userInfo: [AnyHashable: Any]) {
@@ -58,6 +89,8 @@ public struct SegmentifyPushPayload: Equatable {
         dataCenterUrl = SegmentifyPushPayload.string(userInfo["dataCenterUrl"])
         userId = SegmentifyPushPayload.string(userInfo["userId"])
         actions = SegmentifyPushPayload.actions(from: userInfo["actions"])
+        actionUrls = SegmentifyPushPayload.list(from: userInfo["actionUrls"]).map { SegmentifyPushPayload.string($0) ?? "" }
+        category = SegmentifyPushPayload.string((userInfo["aps"] as? [String: Any])?["category"])
         providerType = userInfo["gcm.message_id"] != nil ? .FIREBASE : .APNS
     }
 
@@ -87,24 +120,29 @@ public struct SegmentifyPushPayload: Equatable {
         return aps["alert"] as? [String: Any] ?? [:]
     }
 
-    private static func actions(from value: Any?) -> [SegmentifyPushAction] {
-        var items: Any? = value
+    /// A JSON array, given as a string (FCM data) or an array (APNs); anything else is empty.
+    private static func list(from value: Any?) -> [Any] {
         if let json = value as? String {
             guard let data = json.data(using: .utf8),
                   let parsed = try? JSONSerialization.jsonObject(with: data) else {
                 return []
             }
-            items = parsed
+            return parsed as? [Any] ?? []
         }
-        guard let list = items as? [Any] else {
-            return []
-        }
-        return list.compactMap { item in
-            guard let item = item as? [String: Any], let action = string(item["action"]) else {
+        return value as? [Any] ?? []
+    }
+
+    /// An item without an `action` name is kept and named by its position (`action0`,
+    /// `action1`, …): the backend does not require the name, and dropping the item would put
+    /// the next button on its tracked link (`actionUrls[n]`) and leave the category's last
+    /// identifier without a button.
+    private static func actions(from value: Any?) -> [SegmentifyPushAction] {
+        return list(from: value).enumerated().compactMap { index, item in
+            guard let item = item as? [String: Any] else {
                 return nil
             }
             return SegmentifyPushAction(
-                action: action,
+                action: string(item["action"]) ?? "action\(index)",
                 title: string(item["title"]) ?? "",
                 icon: string(item["icon"]),
                 redirectUrl: string(item["redirectUrl"]),

@@ -124,6 +124,35 @@ final class PushClickInteractionTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.string(forKey: "SEGMENTIFY_PUSH_CAMPAIGN_ID"))
     }
 
+    // SFY-24754: a button tap's request carries params.actionId, a body tap's does not.
+    func testButtonTapPostsActionIdAndBodyTapDoesNot() throws {
+        let lock = NSLock()
+        var bodies: [[String: Any]] = []
+        let posted = expectation(description: "two push clicks posted")
+        posted.expectedFulfillmentCount = 2
+        MockURLProtocol.requestHandler = { request in
+            if request.url?.absoluteString.contains("/native/interaction/notification") == true {
+                lock.lock(); bodies.append(SegmentifyTestSupport.requestBody(of: request) ?? [:]); lock.unlock()
+                posted.fulfill()
+            }
+            return (SegmentifyTestSupport.httpResponse(for: request), try SegmentifyTestSupport.emptyEventResponse())
+        }
+        func push(_ instanceId: String) -> SegmentifyPushPayload {
+            SegmentifyPushPayload(userInfo: ["instanceId": instanceId, "aps": ["category": "segmentify_2"]])
+        }
+
+        manager.handlePushClicked(push("psh_button"), actionIdentifier: "action1")
+        manager.handlePushClicked(push("psh_body"), actionIdentifier: "com.apple.UNNotificationDefaultActionIdentifier")
+
+        wait(for: [posted], timeout: 3)
+        lock.lock(); defer { lock.unlock() }
+        let button = try XCTUnwrap(bodies.first { $0["instanceId"] as? String == "psh_button" })
+        XCTAssertEqual(button["type"] as? String, "CLICK")
+        XCTAssertEqual((button["params"] as? [String: Any])?["actionId"] as? String, "action1")
+        let bodyTap = try XCTUnwrap(bodies.first { $0["instanceId"] as? String == "psh_body" })
+        XCTAssertNil((bodyTap["params"] as? [String: Any])?["actionId"])
+    }
+
     private func makeClick(instanceId: String, interactionId: String?) -> NotificationModel {
         let model = NotificationModel()
         model.type = .CLICK

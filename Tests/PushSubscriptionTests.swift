@@ -60,6 +60,21 @@ final class PushSubscriptionTests: XCTestCase {
         }
     }
 
+    // SFY-24754: what gimli stores for push buttons, as the server receives it.
+    func testRegistrationCarriesSupportsActionsOnlyAfterEnablePushActions() {
+        defer { SegmentifyManager.pushActionsEnabled = nil }
+        SegmentifyManager.pushActionsEnabled = nil
+        subscribe()
+        let without = recorded().last { $0.url.contains("/native/subscription/push") }
+        XCTAssertNil(without?.body["supportsActions"], "\(without?.body ?? [:])")
+
+        SegmentifyManager.enablePushActions()
+        lock.lock(); requests.removeAll(); lock.unlock()
+        subscribe()
+        let with = recorded().last { $0.url.contains("/native/subscription/push") }
+        XCTAssertEqual(with?.body["supportsActions"] as? Bool, true, "\(with?.body ?? [:])")
+    }
+
     func testFirstLaunchSubscriptionWaitsForTheUserId() {
         subscribe()
 

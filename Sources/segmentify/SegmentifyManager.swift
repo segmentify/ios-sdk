@@ -6,6 +6,9 @@ import Foundation
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 enum SearchCodingKeys: String, CodingKey {
     case search
@@ -159,6 +162,35 @@ public class SegmentifyManager : NSObject {
     
     public class func setPushConfig(dataCenterUrlPush : String) {
         SegmentifyManager.setup.dataCenterUrlPush = dataCenterUrlPush        
+    }
+
+    private static let pushActionsLock = NSLock()
+    private static var pushActionsFlag: Bool?
+
+    /// What `supportsActions` the next registrations send; `nil` (never set) leaves it out.
+    static var pushActionsEnabled: Bool? {
+        get {
+            pushActionsLock.lock()
+            defer { pushActionsLock.unlock() }
+            return pushActionsFlag
+        }
+        set {
+            pushActionsLock.lock()
+            pushActionsFlag = newValue
+            pushActionsLock.unlock()
+        }
+    }
+
+    /// Tells Segmentify whether this app shows push buttons (SFY-24754): every later push
+    /// registration (`PERMISSION_INFO`) sends `supportsActions`, and a device registered with
+    /// `true` gets the button version of bulk pushes (`aps.category` `segmentify_1` / `segmentify_2`).
+    ///
+    /// Call it only after the app registered both categories, early at every launch and before
+    /// the first registration (token refreshes included): the value lasts only while the app
+    /// runs, and a registration without it is stored as `false`.
+    /// - Parameter enabled: `false` sends `supportsActions: false` on the next registration.
+    public class func enablePushActions(_ enabled: Bool = true) {
+        SegmentifyManager.pushActionsEnabled = enabled
     }
     
     public class func sharedManager() -> SegmentifyManager {
@@ -1146,15 +1178,43 @@ public class SegmentifyManager : NSObject {
         sendPushInteraction(payload: payload, type: .CLICK)
     }
 
-    private func sendPushInteraction(payload: SegmentifyPushPayload, type: NotificationType) {
-        guard let model = SegmentifyManager.pushInteractionModel(payload: payload, type: type) else {
+    /// Reports a tap on a push with the action the user picked (`response.actionIdentifier`), SFY-24754.
+    /// `action0` or `action1` of a `segmentify_` category sends a CLICK with `params.actionId`.
+    /// A dismiss sends nothing. Any other action, the default (body) tap included, is reported
+    /// like `handlePushClicked(_:)`.
+    open func handlePushClicked(_ payload: SegmentifyPushPayload, actionIdentifier: String) {
+        if actionIdentifier == SegmentifyManager.dismissActionIdentifier {
+            return
+        }
+        guard SegmentifyManager.isPushAction(actionIdentifier, of: payload) else {
+            handlePushClicked(payload)
+            return
+        }
+        sendPushInteraction(payload: payload, type: .CLICK, actionIdentifier: actionIdentifier)
+    }
+
+    static let dismissActionIdentifier: String = {
+        #if canImport(UserNotifications)
+        return UNNotificationDismissActionIdentifier
+        #else
+        return "com.apple.UNNotificationDismissActionIdentifier"
+        #endif
+    }()
+
+    static func isPushAction(_ actionIdentifier: String, of payload: SegmentifyPushPayload) -> Bool {
+        return SegmentifyPushAction.identifiers.contains(actionIdentifier)
+            && payload.category?.hasPrefix(SegmentifyPushPayload.categoryPrefix) == true
+    }
+
+    private func sendPushInteraction(payload: SegmentifyPushPayload, type: NotificationType, actionIdentifier: String? = nil) {
+        guard let model = SegmentifyManager.pushInteractionModel(payload: payload, type: type, actionIdentifier: actionIdentifier) else {
             print("Error - push payload has no instanceId, push \(type.rawValue) event is not sent")
             return
         }
         sendNotificationInteraction(segmentifyObject: model)
     }
 
-    static func pushInteractionModel(payload: SegmentifyPushPayload, type: NotificationType) -> NotificationModel? {
+    static func pushInteractionModel(payload: SegmentifyPushPayload, type: NotificationType, actionIdentifier: String? = nil) -> NotificationModel? {
         guard let instanceId = payload.instanceId else {
             return nil
         }
@@ -1162,6 +1222,9 @@ public class SegmentifyManager : NSObject {
         model.type = type
         model.instanceId = instanceId
         model.providerType = payload.providerType
+        if type == .CLICK, let actionId = actionIdentifier, isPushAction(actionId, of: payload) {
+            model.params["actionId"] = actionId
+        }
         return model
     }
 
@@ -1176,6 +1239,13 @@ public class SegmentifyManager : NSObject {
             payload["sdkVersion"] = sdkVersion
         } else {
             payload.removeValue(forKey: "sdkVersion")
+        }
+        // Whether the app shows push buttons (SFY-24754): only on a registration, and only
+        // once the app has said so; the backend stores a missing value as false.
+        if segmentifyObject.type == .PERMISSION_INFO, let supportsActions = SegmentifyManager.pushActionsEnabled {
+            payload["supportsActions"] = supportsActions
+        } else {
+            payload.removeValue(forKey: "supportsActions")
         }
         return payload
     }
