@@ -20,6 +20,9 @@ enum Sdk {
     /// The account the screens use: its events go to the SDK.
     static let account = Account(events: SdkAccountEvents())
 
+    /// The coupon campaigns the event responses brought; claims go to the SDK.
+    static let coupons = Coupons(claims: SdkCouponClaims())
+
     /// The catalog's top categories. The SDK has no call that lists them.
     static let categories = ["Clothing", "Accessories", "Home"]
 
@@ -41,11 +44,23 @@ enum Sdk {
         }
     }
 
+    /// Hands the coupon campaigns of every event response to `coupons`. The
+    /// SDK calls the handler on the main queue. The call log gets the instance
+    /// ids only, never a claim token.
+    static func observeCouponCampaigns() {
+        SegmentifyManager.sharedManager().couponCampaignHandler = { campaigns in
+            let call = log.started("Coupon campaigns")
+            log.answered(call, result: campaigns.map { "\($0.instanceId) (\($0.type ?? "no type"))" }.joined(separator: ", "))
+            coupons.receive(campaigns.map { CouponOffer(instanceId: $0.instanceId, type: $0.type, claimToken: $0.claimToken) })
+        }
+    }
+
     /// Makes the SDK forget its user, signs the demo's user out without an event and empties the basket and both logs: the app continues as a new visitor.
     static func startOver() {
         SegmentifyManager.resetIdentity()
         shop.basket.clear()
         account.clear()
+        coupons.clear()
         log.clear()
         requests.clear()
     }
@@ -408,5 +423,35 @@ final class SdkAccountEvents: AccountEvents {
             }
         }
         manager.userTraits(payload)
+    }
+}
+
+/// Coupon claims as SDK calls. The call log gets the campaign and the result
+/// (WIN, LOSE, UNAVAILABLE) only: the claim token and the coupon code are as
+/// good as the coupon.
+final class SdkCouponClaims: CouponClaims {
+    private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
+    private var log: SdkLog { Sdk.log }
+
+    func claim(_ offer: CouponOffer, completion: @escaping (CouponClaimAnswer) -> Void) {
+        let log = self.log
+        let call = log.started("Coupon claim", detail: offer.instanceId)
+        // The SDK answers once, on the main queue.
+        manager.claimCoupon(token: offer.claimToken, instanceId: offer.instanceId) { result in
+            log.answered(call, result: result.result)
+            completion(CouponClaimAnswer(
+                result: result.result,
+                code: result.code,
+                couponUrl: result.couponUrl,
+                text: result.description,
+                expiresAt: result.expiresAt,
+                fallbackText: result.fallbackText
+            ))
+        }
+    }
+
+    func copy(code: String) {
+        log.sent("Copy coupon code")
+        manager.copyCouponCode(code)
     }
 }

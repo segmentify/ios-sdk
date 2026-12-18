@@ -178,6 +178,20 @@ final class ClaimCouponTests: XCTestCase {
         XCTAssertTrue(requests.isEmpty)
     }
 
+    /// The subdomain is the claim's Origin; gandalf refuses a claim from any
+    /// other origin (WRONG_ORIGIN), so without one there is nothing to ask.
+    func testWithoutASubdomainNothingIsSentAndTheAnswerIsUnavailable() {
+        for blank in ["", "  "] {
+            SegmentifyManager.config(appkey: SegmentifyTestSupport.apiKey, dataCenterUrl: SegmentifyTestSupport.dataCenterURL, subDomain: blank)
+            answer(.json(["result": "WIN", "code": "CODE"]))
+
+            let result = claim()
+
+            XCTAssertEqual(result.result, ClaimCouponResult.unavailable, "subdomain '\(blank)'")
+            XCTAssertTrue(requests.isEmpty, "subdomain '\(blank)': \(requests.map(path(of:)))")
+        }
+    }
+
     func testABlankTokenIsNotSent() {
         answer(.json(["result": "WIN", "code": "CODE"]))
 
@@ -367,6 +381,45 @@ final class ClaimCouponTests: XCTestCase {
         XCTAssertEqual(record?.httpStatus, 200)
         XCTAssertNil(record?.requestBody)
         XCTAssertNil(record?.responseBody)
+    }
+
+    /// Printing a campaign or a result, as an app might in a log line, shows
+    /// neither the claim token nor the coupon code.
+    func testPrintingACampaignDoesNotShowItsClaimToken() {
+        let campaign = CouponCampaign(instanceId: "inst-1", type: "POP_UP_BANNER_WHEEL", claimToken: "secret-token-1")
+        var dumped = ""
+        dump(campaign, to: &dumped)
+
+        let printed = [String(describing: campaign), String(reflecting: campaign), "\(campaign)", "\([campaign])", dumped]
+
+        XCTAssertEqual(String(describing: campaign), "CouponCampaign(instanceId=inst-1, type=POP_UP_BANNER_WHEEL, claimToken=<redacted>)")
+        for text in printed {
+            XCTAssertFalse(text.contains("secret-token-1"), text)
+            XCTAssertTrue(text.contains("inst-1"), text)
+        }
+    }
+
+    func testPrintingAResultDoesNotShowTheCode() {
+        let result = ClaimCouponResult(
+            result: ClaimCouponResult.win,
+            sliceId: "slice-3",
+            code: "SECRET-CODE",
+            couponUrl: "https://example.com/c/SECRET-CODE",
+            description: "20% off",
+            expiresAt: 1_767_225_599_000
+        )
+        var dumped = ""
+        dump(result, to: &dumped)
+
+        let printed = [String(describing: result), String(reflecting: result), "\(result)", "\([result])", dumped]
+
+        XCTAssertEqual(String(describing: result), "ClaimCouponResult(result=WIN, sliceId=slice-3, expiresAt=1767225599000)")
+        for text in printed {
+            XCTAssertFalse(text.contains("SECRET-CODE"), text)
+            XCTAssertTrue(text.contains("WIN"), text)
+        }
+        // `description` stays the coupon's text.
+        XCTAssertEqual(result.description, "20% off")
     }
 
     // MARK: Coupon campaigns in event responses

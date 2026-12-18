@@ -78,3 +78,16 @@ public struct ClaimCouponResult: Equatable {
         }
     }
 }
+
+/// Printing a result (`print`, `"\(result)"`, `String(describing:)`, `dump`,
+/// the debugger) never shows the coupon code, as in the Android SDK. Not
+/// `CustomStringConvertible`: `description` is the coupon's text.
+extension ClaimCouponResult: CustomDebugStringConvertible, CustomReflectable {
+    public var debugDescription: String {
+        "ClaimCouponResult(result=\(result), sliceId=\(sliceId ?? "nil"), expiresAt=\(expiresAt.map { String($0) } ?? "nil"))"
+    }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: ["result": result, "sliceId": sliceId as Any, "expiresAt": expiresAt as Any], displayStyle: .struct)
+    }
+}

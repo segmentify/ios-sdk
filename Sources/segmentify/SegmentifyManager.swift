@@ -493,6 +493,8 @@ public class SegmentifyManager : NSObject {
 
     /// What a coupon claim is sent with (SFY-28188): the configuration and the
     /// user id and session id events are sent with. Nil when any is missing.
+    /// The subdomain is the claim's Origin: without one the backend refuses
+    /// the claim (WRONG_ORIGIN), so it is not sent at all.
     func couponClaimContext() -> (apiKey: String, dataCenterUrl: String, subdomain: String, userId: String, sessionId: String)? {
         func nonBlank(_ value: String?) -> String? {
             guard let value = value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -503,13 +505,14 @@ public class SegmentifyManager : NSObject {
         let defaults = UserDefaults.standard
         guard let apiKey = nonBlank(SegmentifyManager.setup.apiKey),
               let dataCenterUrl = nonBlank(SegmentifyManager.setup.dataCenterUrl),
+              let subdomain = nonBlank(SegmentifyManager.setup.subDomain),
               let userId = nonBlank(eventRequest.userID)
                 ?? nonBlank(defaults.string(forKey: "UserSentUserId"))
                 ?? nonBlank(defaults.string(forKey: "SEGMENTIFY_USER_ID")),
               let sessionId = nonBlank(eventRequest.sessionID) ?? nonBlank(SessionWindow.storedSessionId()) else {
             return nil
         }
-        return (apiKey, dataCenterUrl, SegmentifyManager.setup.subDomain ?? "", userId, sessionId)
+        return (apiKey, dataCenterUrl, subdomain, userId, sessionId)
     }
 
     /// A failure goes to `onFailure` when there is one, otherwise `callback`

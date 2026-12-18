@@ -168,7 +168,10 @@ manager.copyCouponCode(code)
 - The completion is called exactly once, on the main queue.
 - The claim is sent with the user id and session id of the events. An expired token is exchanged once for a new one and the claim is made again; anything that goes wrong (no session, no connection, an answer the SDK does not understand) answers `UNAVAILABLE`, whose `fallbackText` is "Offer not available".
 - The backend accepts a claim only from the origin the token was issued for: the `subDomain` given to `SegmentifyManager.config` must be one of the account's domains.
-- The claim token and the coupon code are as good as the coupon. The SDK never logs them; do not log or store them in your app.
+- The claim token and the coupon code are as good as the coupon. The SDK never logs them, and printing a `CouponCampaign` or a `ClaimCouponResult` shows neither; do not log or store them in your app.
+- Without a `subDomain` the claim is not sent and answers `UNAVAILABLE`.
+
+In the demo app (`Demo/ios-event-playground`), Account → Coupons lists the coupon campaigns the event responses brought, with a Play button, the won coupon and "Copy code". See its README's "Coupons" section.
 
 ## Starting over as a new user
 

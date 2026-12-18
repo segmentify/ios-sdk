@@ -54,3 +54,19 @@ public struct CouponCampaign: Equatable {
         return found
     }
 }
+
+/// Printing a campaign (`print`, `"\(campaign)"`, `dump`, the debugger) never
+/// shows its claim token, as in the Android SDK.
+extension CouponCampaign: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "CouponCampaign(instanceId=\(instanceId), type=\(type ?? "nil"), claimToken=<redacted>)"
+    }
+
+    public var debugDescription: String {
+        description
+    }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: ["instanceId": instanceId, "type": type as Any, "claimToken": "<redacted>"], displayStyle: .struct)
+    }
+}
