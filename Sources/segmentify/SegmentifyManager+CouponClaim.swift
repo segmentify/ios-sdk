@@ -74,6 +74,13 @@ public extension SegmentifyManager {
     /// Puts a won coupon's code on the general pasteboard, for the "copy code"
     /// button of a coupon campaign.
     func copyCouponCode(_ code: String) {
+        SegmentifyManager.writeCouponCode(code)
+    }
+
+    /// Where `copyCouponCode` writes. Tests replace it: reading the general
+    /// pasteboard back in a test waits for the paste permission prompt, which
+    /// nobody answers on CI.
+    internal static var writeCouponCode: (String) -> Void = { code in
         UIPasteboard.general.string = code
     }
 }

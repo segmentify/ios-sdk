@@ -524,8 +524,15 @@ final class ClaimCouponTests: XCTestCase {
     // MARK: Copy
 
     func testCopyCouponCodePutsTheCodeOnThePasteboard() {
+        // Not read back from UIPasteboard.general: that waits for the paste
+        // permission prompt, and the test run hangs until its timeout.
+        let original = SegmentifyManager.writeCouponCode
+        defer { SegmentifyManager.writeCouponCode = original }
+        var written: [String] = []
+        SegmentifyManager.writeCouponCode = { written.append($0) }
+
         manager.copyCouponCode("SAVE20")
 
-        XCTAssertEqual(UIPasteboard.general.string, "SAVE20")
+        XCTAssertEqual(written, ["SAVE20"])
     }
 }
