@@ -38,6 +38,18 @@ The Search tab is the search box: last searches and popular products when it is 
 
 The Account tab registers or signs in a made-up user: there are no real accounts and no password, and what is typed goes to the playground account. Each step sends the user event and the CDP event (register, login and identify, update, logout). "Consent and subscriptions" has a switch per channel; a switch subscribes or unsubscribes the user and sends the consents as user traits. SMS, WhatsApp and call need a phone number on the profile.
 
+## Coupons
+
+Account → Coupons shows the engagement campaigns linked to a coupon pool (scratch card, wheel of fortune, countdown) that came with event responses, newest first. The app registers `couponCampaignHandler` at launch, right after configuring the SDK, so any event can bring one: open the Home tab, then the Coupons screen.
+
+The list stays empty until the playground account has a pool-linked engagement campaign active (an engagement campaign with a coupon pool, and coupons left in the pool). Each campaign shows its instance id and type, never its claim token, and a Play button that claims the coupon once (the token is single-use):
+
+- WIN: the code, the coupon's text, its expiry, a link when the campaign has a coupon page, and "Copy code" (`copyCouponCode`),
+- LOSE: "No luck this time",
+- UNAVAILABLE: the SDK's fallback text ("Offer not available").
+
+The call log shows the claim and its result only; neither the token nor the code is written to it.
+
 ## Developer drawer
 
 The "Developer" button opens what a tester needs without a proxy:

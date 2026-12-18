@@ -109,6 +109,31 @@ final class RequestObserverAndResetTests: XCTestCase {
 
     // MARK: The observer
 
+    func testClaimTokensInAnEventsAnswerReachTheObserverMaskedAndTheSdkGetsThemAsTheyCame() {
+        let answer = Data(#"{"campaigns":[[{"instanceId":"wof-1","claimToken":"secret-token-1"}]]}"#.utf8)
+        var request = URLRequest(url: URL(string: "\(SegmentifyTestSupport.dataCenterURL)/add/events/v1.json?apiKey=k")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data(#"{"name":"PAGE_VIEW"}"#.utf8)
+        var received: Data?
+
+        let completion = SegmentifyRequestObservation.observing(request) { data, _, _ in received = data }
+        completion(answer, SegmentifyTestSupport.httpResponse(for: request), nil)
+
+        XCTAssertEqual(received, answer)
+        guard let observed = allRecords().last(where: { $0.url.contains("apiKey=k") })?.responseBody else {
+            return XCTFail("no record")
+        }
+        XCTAssertFalse(observed.contains("secret"), observed)
+        XCTAssertTrue(observed.contains(#""instanceId":"wof-1""#), observed)
+        XCTAssertTrue(observed.contains(#""claimToken":"<redacted>""#), observed)
+    }
+
+    func testAClaimTokenCutOffAtTheEndOfAnObservedBodyIsMaskedToo() {
+        XCTAssertEqual(SegmentifyLog.redactingClaimTokens(in: #"{"a":1,"claimToken":"secret-tok"#), #"{"a":1,"claimToken":"<redacted>""#)
+        XCTAssertFalse(SegmentifyLog.redactingClaimTokens(in: #"{"claimToken":"secret\"#).contains("secret"))
+        XCTAssertEqual(SegmentifyLog.redactingClaimTokens(in: #"{"claimToken":null}"#), #"{"claimToken":null}"#)
+    }
+
     func testAnEventIsReportedWithWhatWasSentAndWhatCameBack() {
         pageView("Observed Page")
 

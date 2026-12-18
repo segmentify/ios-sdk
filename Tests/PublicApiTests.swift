@@ -42,4 +42,27 @@ final class PublicApiTests: XCTestCase {
 
         XCTAssertEqual([texts.popularProductsText, texts.mobileCancelText, texts.notFoundText], ["Popular products", "Cancel", "Nothing found"])
     }
+
+    /// SFY-28188: an app reads the coupon campaigns of an event response,
+    /// claims a coupon and reads the answer.
+    func testAnAppCanUseTheCouponClaim() {
+        let campaign = CouponCampaign(instanceId: "inst-1", type: "POP_UP_BANNER_COUNTDOWN", claimToken: "token-1")
+        XCTAssertEqual([campaign.instanceId, campaign.type, campaign.claimToken], ["inst-1", "POP_UP_BANNER_COUNTDOWN", "token-1"])
+
+        let won = ClaimCouponResult(result: ClaimCouponResult.win, sliceId: "s1", code: "SAVE20", couponUrl: "https://example.com", description: "20% off", expiresAt: 1_767_225_599_000)
+        XCTAssertEqual([won.result, won.sliceId, won.code, won.couponUrl, won.description], ["WIN", "s1", "SAVE20", "https://example.com", "20% off"])
+        XCTAssertEqual(won.expiresAt, 1_767_225_599_000)
+        XCTAssertNil(won.fallbackText)
+        XCTAssertEqual(ClaimCouponResult(result: ClaimCouponResult.unavailable).fallbackText, ClaimCouponResult.offerNotAvailableText)
+        XCTAssertEqual(ClaimCouponResult.lose, "LOSE")
+
+        let manager = SegmentifyManager.sharedManager()
+        let previous = manager.couponCampaignHandler
+        manager.couponCampaignHandler = { (_: [CouponCampaign]) in }
+        XCTAssertNotNil(manager.couponCampaignHandler)
+        manager.couponCampaignHandler = previous
+        let claim: (String, String, @escaping (ClaimCouponResult) -> Void) -> Void = manager.claimCoupon(token:instanceId:completion:)
+        let copy: (String) -> Void = manager.copyCouponCode
+        _ = (claim, copy)
+    }
 }

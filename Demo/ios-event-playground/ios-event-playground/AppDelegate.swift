@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Before the SDK is configured, so its first key request is in the drawer too.
         Sdk.observeRequests()
         SegmentifyConfiguration.apply()
+        // Before the first event, so no coupon campaign of its response is missed.
+        Sdk.observeCouponCampaigns()
         FirebaseApp.configure()
 
         UNUserNotificationCenter.current().delegate = self
