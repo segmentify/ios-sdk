@@ -128,7 +128,7 @@ SegmentifyManager.setRequestObserver { record in
 - The observer is called on a background queue.
 - It is called once per attempt: an event that is sent again after a failure is reported for every attempt.
 - A request that got no answer has `httpStatus == nil` and its reason in `error`.
-- The record holds what was sent and received as it is, including the user's e-mail, phone and ids and the api key in the URL. Do not ship an observer that stores or uploads it.
+- The record holds what was sent and received as it is, including the user's e-mail, phone and ids and the api key in the URL. Only coupon claim tokens are masked as `<redacted>`, and a coupon claim is reported without its bodies. Do not ship an observer that stores or uploads it.
 - A coupon claim is reported without its bodies (`requestBody` and `responseBody` are nil): they carry the claim token and the coupon code.
 - `SegmentifyManager.setRequestObserver(nil)` removes the observer.
 

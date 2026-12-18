@@ -18,7 +18,8 @@ import Foundation
     /// Nil when no answer arrived.
     @objc public let httpStatusCode: NSNumber?
     /// The answer's body; nil when no answer arrived, and for a coupon claim,
-    /// whose answer carries the coupon code.
+    /// whose answer carries the coupon code. Claim tokens in an event's
+    /// answer read `<redacted>`.
     @objc public let responseBody: String?
     /// Why no answer arrived (no connection, timeout); nil when one did.
     @objc public let error: String?
@@ -108,11 +109,15 @@ enum SegmentifyRequestObservation {
     private static func record(of request: URLRequest, started: Date, data: Data?, response: URLResponse?, error: Error?, redactingBodies: Bool) -> SegmentifyRequestRecord {
         let status = (response as? HTTPURLResponse)?.statusCode
         // Without an answer there is no body to show, whatever arrived of one.
-        let body = status == nil || redactingBodies ? nil : data.map { String(decoding: $0.prefix(SegmentifyRequestRecord.maxBodyBytes), as: UTF8.self) }
+        // Claim tokens in an event's answer are masked: whoever reads one can
+        // claim the visitor's coupon (SFY-28188).
+        let body = status == nil || redactingBodies ? nil : data.map {
+            SegmentifyLog.redactingClaimTokens(in: String(decoding: $0.prefix(SegmentifyRequestRecord.maxBodyBytes), as: UTF8.self))
+        }
         return SegmentifyRequestRecord(
             method: request.httpMethod ?? "GET",
             url: request.url?.absoluteString ?? "",
-            requestBody: redactingBodies ? nil : request.httpBody.map { String(decoding: $0, as: UTF8.self) },
+            requestBody: redactingBodies ? nil : request.httpBody.map { SegmentifyLog.redactingClaimTokens(in: String(decoding: $0, as: UTF8.self)) },
             httpStatus: status,
             responseBody: body,
             error: status == nil ? (error.map { String(describing: $0) } ?? "No response") : nil,
