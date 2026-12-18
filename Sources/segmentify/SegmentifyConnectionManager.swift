@@ -216,7 +216,7 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
             let jsonObject = data.flatMap {
                 try? JSONSerialization.jsonObject(with: $0, options: .allowFragments)
             } as? [String:AnyObject]
-            self.log("Server response code : \(remoteResponse.statusCode), response : \(String(describing: jsonObject))")
+            self.log("Server response code : \(remoteResponse.statusCode), response : \(String(describing: SegmentifyLog.redactingClaimTokens(jsonObject)))")
 
             // The backend answers 200 even when it refuses an event; asking
             // again would get the same answer, so this is not retried.

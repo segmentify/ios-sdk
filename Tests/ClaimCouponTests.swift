@@ -414,6 +414,35 @@ final class ClaimCouponTests: XCTestCase {
         XCTAssertTrue(onMain)
     }
 
+    func testTheClaimTokensOfAnEventResponseAreNotLogged() {
+        _ = SegmentifyManager.logStatus(isVisible: true)
+        lock.lock()
+        eventAnswer = [
+            "statusCode": "SUCCESS",
+            "responses": [[]] as [[Any]],
+            "campaigns": [[["instanceId": "wheel-logged", "type": "POP_UP_BANNER_WHEEL", "claimToken": "secret-event-token"]]]
+        ]
+        lock.unlock()
+
+        sendPageView()
+
+        let logged = loggedLines
+        XCTAssertTrue(logged.contains { $0.contains("wheel-logged") && $0.contains("<redacted>") }, "\(logged)")
+        XCTAssertFalse(logged.contains { $0.contains("secret-event-token") }, "the claim token was logged: \(logged)")
+    }
+
+    func testRedactingKeepsEverythingButTheClaimTokens() {
+        let response: [String: Any] = ["statusCode": "SUCCESS", "campaigns": [[["instanceId": "a", "claimToken": "t"]]]]
+
+        let redacted = SegmentifyLog.redactingClaimTokens(response) as? [String: Any]
+
+        XCTAssertEqual(redacted?["statusCode"] as? String, "SUCCESS")
+        let campaign = ((redacted?["campaigns"] as? [Any])?.first as? [Any])?.first as? [String: Any]
+        XCTAssertEqual(campaign?["instanceId"] as? String, "a")
+        XCTAssertEqual(campaign?["claimToken"] as? String, "<redacted>")
+        XCTAssertNil(SegmentifyLog.redactingClaimTokens(nil))
+    }
+
     func testTheHandlerIsNotCalledWithoutACouponCampaign() {
         lock.lock()
         eventAnswer = [
