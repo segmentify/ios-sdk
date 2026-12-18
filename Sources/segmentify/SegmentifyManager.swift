@@ -185,9 +185,9 @@ public class SegmentifyManager : NSObject {
     /// registration (`PERMISSION_INFO`) sends `supportsActions`, and a device registered with
     /// `true` gets the button version of bulk pushes (`aps.category` `segmentify_1` / `segmentify_2`).
     ///
-    /// Call it only after the app registered both categories, and before every registration,
-    /// token refreshes included: the value is not stored, and a registration without it is
-    /// stored as `false`.
+    /// Call it only after the app registered both categories, early at every launch and before
+    /// the first registration (token refreshes included): the value lasts only while the app
+    /// runs, and a registration without it is stored as `false`.
     /// - Parameter enabled: `false` sends `supportsActions: false` on the next registration.
     public class func enablePushActions(_ enabled: Bool = true) {
         SegmentifyManager.pushActionsEnabled = enabled

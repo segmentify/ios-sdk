@@ -102,7 +102,7 @@ SegmentifyManager.enablePushActions()
 The `PERMISSION_INFO` registration then carries `supportsActions: true`, and Segmentify sends this device the button version of bulk push campaigns that have buttons.
 
 :::caution
-The flag is not stored. Segmentify updates `supportsActions` on **every** registration and stores a missing value as `false`, so call `enablePushActions()` before every registration, including a token refresh (`messaging(_:didReceiveRegistrationToken:)`) that can arrive before your own launch code. To switch it off, for example in an update that removes the categories, call `SegmentifyManager.enablePushActions(false)`.
+The flag is not stored. Segmentify updates `supportsActions` on **every** registration and stores a missing value as `false`, and the value lasts only while the app runs, so call `enablePushActions()` early at **every launch**, before the first registration, including a token refresh (`messaging(_:didReceiveRegistrationToken:)`) that can arrive before your own launch code. Once per launch is enough. To switch it off, for example in an update that removes the categories, call `SegmentifyManager.enablePushActions(false)`.
 :::
 
 ### Report the tap and open the link
@@ -113,6 +113,11 @@ func userNotificationCenter(_ center: UNUserNotificationCenter,
                             withCompletionHandler completionHandler: @escaping () -> Void) {
     let payload = SegmentifyPushPayload(userInfo: response.notification.request.content.userInfo)
     SegmentifyManager.sharedManager().handlePushClicked(payload, actionIdentifier: response.actionIdentifier)
+    // A dismiss reaches here only for a category with .customDismissAction: open nothing.
+    guard response.actionIdentifier != UNNotificationDismissActionIdentifier else {
+        completionHandler()
+        return
+    }
     let target = payload.buttonTargetUrl(for: response.actionIdentifier) ?? payload.targetUrl
     if let target, let url = URL(string: target) {
         DispatchQueue.main.async { UIApplication.shared.open(url) }
@@ -158,4 +163,4 @@ Add these to the deep link or to your own analytics events if you track campaign
 - The token is sent on first launch and on every refresh.
 - Views are reported when a notification arrives, and clicks when it is tapped.
 - The notification opens `targetUrl` when one is present.
-- With buttons on: both categories are registered before `enablePushActions()`, which comes before every registration.
+- With buttons on: both categories are registered before `enablePushActions()`, which is called early at every launch, before the first registration.

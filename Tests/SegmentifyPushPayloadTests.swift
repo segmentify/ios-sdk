@@ -265,7 +265,8 @@ final class SegmentifyPushPayloadTests: XCTestCase {
             "actions": "[{\"title\":\"Broken\"},{\"action\":\"action1\",\"title\":\"Shop\"}]",
             "actionUrls": "[\"https://example.com/broken\",1,\"https://example.com/shop\"]"
         ])
-        XCTAssertEqual(payload.actions.map { $0.action }, ["action1"])
+        // The item without an `action` name keeps its place, named by its position.
+        XCTAssertEqual(payload.actions.map { $0.action }, ["action0", "action1"])
         // A number is read as text, like every other payload value; nothing is skipped.
         XCTAssertEqual(payload.actionUrls, ["https://example.com/broken", "1", "https://example.com/shop"])
 
@@ -301,6 +302,17 @@ final class SegmentifyPushPayloadTests: XCTestCase {
         )
         XCTAssertEqual(payload.buttonTargetUrl(for: "action0"), "https://e.com/shop?_sgm=1")
         XCTAssertNil(payload.buttonTargetUrl(for: "action1"))
+    }
+
+    // gimli does not require `action`: a button without it still counts under segmentify_2.
+    func testAButtonWithoutAnActionNameKeepsItsPositionAndItsLink() {
+        let payload = buttonPush(
+            category: "segmentify_2",
+            actions: "[{\"title\":\"First\",\"redirectUrl\":\"https://e.com/first\"},{\"action\":\"action1\",\"title\":\"Second\",\"redirectUrl\":\"https://e.com/second\",\"deeplink\":\"app://second\"}]",
+            actionUrls: "[\"https://e.com/first?_sgm=1\",\"https://e.com/second?_sgm=1\"]"
+        )
+        XCTAssertEqual(payload.buttonTargetUrl(for: "action0"), "https://e.com/first?_sgm=1")
+        XCTAssertEqual(payload.buttonTargetUrl(for: "action1"), "app://second")
     }
 
     func testButtonTargetUrlNeedsASegmentifyCategory() {

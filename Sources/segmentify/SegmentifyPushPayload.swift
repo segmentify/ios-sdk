@@ -132,13 +132,17 @@ public struct SegmentifyPushPayload: Equatable {
         return value as? [Any] ?? []
     }
 
+    /// An item without an `action` name is kept and named by its position (`action0`,
+    /// `action1`, …): the backend does not require the name, and dropping the item would put
+    /// the next button on its tracked link (`actionUrls[n]`) and leave the category's last
+    /// identifier without a button.
     private static func actions(from value: Any?) -> [SegmentifyPushAction] {
-        return list(from: value).compactMap { item in
-            guard let item = item as? [String: Any], let action = string(item["action"]) else {
+        return list(from: value).enumerated().compactMap { index, item in
+            guard let item = item as? [String: Any] else {
                 return nil
             }
             return SegmentifyPushAction(
-                action: action,
+                action: string(item["action"]) ?? "action\(index)",
                 title: string(item["title"]) ?? "",
                 icon: string(item["icon"]),
                 redirectUrl: string(item["redirectUrl"]),
