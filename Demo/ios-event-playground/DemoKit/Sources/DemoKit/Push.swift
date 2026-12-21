@@ -26,7 +26,22 @@ public let linkScheme = "velamarket://"
 /// types as a campaign's link is free text, and the app cannot guess a screen
 /// from a web address.
 public func linkTarget(_ link: String?) -> LinkTarget? {
-    nil // Not written yet: the tests come first.
+    guard let trimmed = link?.trimmingCharacters(in: .whitespacesAndNewlines),
+          trimmed.lowercased().hasPrefix(linkScheme) else { return nil }
+    let rest = String(trimmed.dropFirst(linkScheme.count))
+    guard let slash = rest.firstIndex(of: "/") else { return nil }
+    let kind = rest[..<slash].lowercased()
+    var value = String(rest[rest.index(after: slash)...])
+    if let query = value.firstIndex(of: "?") { value = String(value[..<query]) }
+    value = value.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        .replacingOccurrences(of: "%20", with: " ")
+        .trimmingCharacters(in: .whitespaces)
+    if value.isEmpty { return nil }
+    switch kind {
+    case "product": return .product(value)
+    case "category": return .category(value)
+    default: return nil
+    }
 }
 
 /// A button of a notification, as the SDK reads it from the push.
@@ -102,22 +117,79 @@ public final class Push: ObservableObject {
         self.knowsProduct = knowsProduct
     }
 
-    // Not written yet: the tests come first.
+    public func permissionIs(granted: Bool) {
+        permission = granted ? .granted : .denied
+        registerIfReady()
+    }
 
-    public func permissionIs(granted: Bool) {}
+    public func tokenIs(_ value: String) {
+        if value.trimmingCharacters(in: .whitespaces).isEmpty { return }
+        token = value
+        registerIfReady()
+    }
 
-    public func tokenIs(_ value: String) {}
+    /// Sends the subscription once per token, and only with permission: without it nothing can be shown.
+    private func registerIfReady() {
+        guard let token = token, permission == .granted, registeredToken != token else { return }
+        registeredToken = token
+        events.register(token: token)
+    }
 
+    /// Sends the subscription again, for a tester who changed the user. Refused without permission or a token.
     @discardableResult
-    public func registerAgain() -> String? { nil }
+    public func registerAgain() -> String? {
+        guard permission == .granted else { return "Allow notifications first." }
+        guard let token = token else { return "The device has no token yet." }
+        registeredToken = token
+        events.register(token: token)
+        return nil
+    }
 
-    public func received(_ notice: PushNotice) {}
+    public func received(_ notice: PushNotice) {
+        last = notice
+        events.received(notice)
+    }
 
-    public func tapped(_ notice: PushNotice, actionId: String? = nil) {}
+    /// A notification was tapped, on the button `actionId` if any; its link is opened when the app can.
+    public func tapped(_ notice: PushNotice, actionId: String? = nil) {
+        last = notice
+        events.clicked(notice, actionId: actionId)
+        if let button = notice.buttons.first(where: { $0.actionId == actionId }) {
+            follow(button.link)
+        } else {
+            follow(notice.link)
+        }
+    }
 
-    public func follow(_ link: String?) {}
+    /// Opens `link` as a tapped notification would, without sending anything: the screen's test link.
+    public func follow(_ link: String?) {
+        open = nil
+        guard let link = link, !link.trimmingCharacters(in: .whitespaces).isEmpty else {
+            note = nil
+            return
+        }
+        guard let target = linkTarget(link) else {
+            note = "Not a link this app can open: \(link). It opens \(linkScheme)product/<id> and \(linkScheme)category/<name>."
+            return
+        }
+        if case .product(let id) = target, !knowsProduct(id) {
+            note = "The link names product \(id), which the app has not loaded. The SDK cannot look a product up by its id."
+            return
+        }
+        note = nil
+        open = target
+    }
 
-    public func opened() {}
+    /// The app showed what `open` asked for.
+    public func opened() {
+        open = nil
+    }
 
-    public func clear() {}
+    /// Start over: the next subscription is for the new user. The permission and the token belong to the device and stay.
+    public func clear() {
+        registeredToken = nil
+        last = nil
+        open = nil
+        note = nil
+    }
 }
