@@ -135,6 +135,12 @@ public class SegmentifyManager : NSObject {
     private static let pendingErrorHandlerKey = "com.segmentify.sdk.pendingErrorHandler"
     static let maxWaitingEvents = 50
     private var eventRequest = SegmentifyRegisterRequest()
+
+    /// Hears of the coupon campaigns (scratch card, wheel of fortune,
+    /// countdown) an event response asks the app to show (SFY-28188): called on
+    /// the main queue, once per event response that has at least one, after the
+    /// event's own callback. Claim a coupon with `claimCoupon(token:instanceId:completion:)`.
+    public var couponCampaignHandler: (([CouponCampaign]) -> Void)?
     private static let setup = ConfigModel()
     /// Whether the SDK writes log lines when the app has not called logStatus(isVisible:).
     /// Off: requests and responses carry personal data (SFY-28782).
@@ -492,11 +498,53 @@ public class SegmentifyManager : NSObject {
         failure: @escaping (_ error: Error) -> Void
     ) {
         SessionWindow.extend(keepSeconds: SegmentifyManager._sessionKeepSecond)
-        if let snapshot = snapshot {
-            SegmentifyConnectionManager.sharedInstance.request(requestModel: snapshot, success: success, failure: failure)
-        } else {
-            SegmentifyConnectionManager.sharedInstance.request(requestModel: eventRequest, success: success, failure: failure)
+        // Every event response can carry coupon campaigns, whatever the event.
+        let successThenCampaigns: ([String:AnyObject]) -> Void = { response in
+            success(response)
+            self.deliverCouponCampaigns(of: response)
         }
+        if let snapshot = snapshot {
+            SegmentifyConnectionManager.sharedInstance.request(requestModel: snapshot, success: successThenCampaigns, failure: failure)
+        } else {
+            SegmentifyConnectionManager.sharedInstance.request(requestModel: eventRequest, success: successThenCampaigns, failure: failure)
+        }
+    }
+
+    /// Hands the coupon campaigns of an event response to `couponCampaignHandler`.
+    /// Called on the main queue, where the connection manager answers.
+    private func deliverCouponCampaigns(of response: [String:AnyObject]) {
+        guard let handler = couponCampaignHandler else {
+            return
+        }
+        let campaigns = CouponCampaign.list(from: response["campaigns"])
+        guard !campaigns.isEmpty else {
+            return
+        }
+        handler(campaigns)
+    }
+
+    /// What a coupon claim is sent with (SFY-28188): the configuration and the
+    /// user id and session id events are sent with. Nil when any is missing.
+    /// The subdomain is the claim's Origin: without one the backend refuses
+    /// the claim (WRONG_ORIGIN), so it is not sent at all.
+    func couponClaimContext() -> (apiKey: String, dataCenterUrl: String, subdomain: String, userId: String, sessionId: String)? {
+        func nonBlank(_ value: String?) -> String? {
+            guard let value = value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return nil
+            }
+            return value
+        }
+        let defaults = UserDefaults.standard
+        guard let apiKey = nonBlank(SegmentifyManager.setup.apiKey),
+              let dataCenterUrl = nonBlank(SegmentifyManager.setup.dataCenterUrl),
+              let subdomain = nonBlank(SegmentifyManager.setup.subDomain),
+              let userId = nonBlank(eventRequest.userID)
+                ?? nonBlank(defaults.string(forKey: "UserSentUserId"))
+                ?? nonBlank(defaults.string(forKey: "SEGMENTIFY_USER_ID")),
+              let sessionId = nonBlank(eventRequest.sessionID) ?? nonBlank(SessionWindow.storedSessionId()) else {
+            return nil
+        }
+        return (apiKey, dataCenterUrl, subdomain, userId, sessionId)
     }
 
     /// A failure goes to `onFailure` when there is one, otherwise `callback`
