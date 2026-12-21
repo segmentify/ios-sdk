@@ -14,9 +14,6 @@ enum SegmentifyLog {
         sink("Segmentify: " + message())
     }
 
-    /// The value with every "claimToken" in it replaced by "<redacted>", for
-    /// logging an event response: a claim token lets whoever reads the log
-    /// claim the visitor's coupon (SFY-28188).
     /// The text with the value of every JSON "claimToken" field replaced by
     /// "<redacted>", also when the text ends inside the value: the request
     /// observer gets bodies cut at `SegmentifyRequestRecord.maxBodyBytes`.
@@ -30,6 +27,9 @@ enum SegmentifyLog {
 
     private static let claimTokenPattern = try! NSRegularExpression(pattern: #"("claimToken"\s*:\s*)"(?:[^"\\]|\\.)*(?:"|\\?$)"#)
 
+    /// The value with every "claimToken" in it replaced by "<redacted>", for
+    /// logging an event response: a claim token lets whoever reads the log
+    /// claim the visitor's coupon (SFY-28188).
     static func redactingClaimTokens(_ value: Any?) -> Any? {
         switch value {
         case let dictionary as [String: Any]:
