@@ -5,6 +5,7 @@ import SwiftUI
 struct DemoRootView: View {
     @State private var isDeveloperDrawerOpen = false
     @ObservedObject private var basket = Sdk.shop.basket
+    @ObservedObject private var push = Sdk.push
 
     var body: some View {
         TabView {
@@ -16,6 +17,10 @@ struct DemoRootView: View {
         }
         .sheet(isPresented: $isDeveloperDrawerOpen) {
             DeveloperDrawerView()
+        }
+        // A tapped notification's link: its screen comes up over whatever is shown.
+        .sheet(item: Binding(get: { push.open }, set: { if $0 == nil { push.opened() } })) { target in
+            LinkedScreen(target: target) { push.opened() }
         }
     }
 
@@ -33,5 +38,35 @@ struct DemoRootView: View {
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .tabItem { Label(title, systemImage: systemImage) }
+    }
+}
+
+/// The screen a notification's link names, with a way back.
+private struct LinkedScreen: View {
+    let target: LinkTarget
+    let onDone: () -> Void
+
+    var body: some View {
+        NavigationView {
+            Group {
+                switch target {
+                case .category(let name):
+                    CategoryView(category: name)
+                case .product(let id):
+                    if let product = Sdk.shop.loadedProduct(id) {
+                        ProductView(product: product, from: nil)
+                    } else {
+                        Text("Product \(id) is not loaded.")
+                    }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Done", action: onDone)
+                }
+            }
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
     }
 }

@@ -50,6 +50,12 @@ The list stays empty until the playground account has a pool-linked engagement c
 
 The call log shows the claim and its result only; neither the token nor the code is written to it.
 
+## Push
+
+"Push notifications" under the Account tab shows whether notifications are allowed, the device's token, whether the subscription was sent, and the last notification. The subscription is sent once notifications are allowed and Firebase has given the device a token. A notification that arrives is reported as viewed, a tapped one as clicked, and its link is opened when it is one of the app's own: `velamarket://category/<name>` or `velamarket://product/<id>` (a product only if a recommendation has already brought it; the SDK cannot look a product up by its id). "Try a link" opens such a link without sending anything.
+
+Buttons on notifications are not set up in this app: it does not register the `segmentify_1` / `segmentify_2` categories and does not call `enablePushActions`.
+
 ## Developer drawer
 
 The "Developer" button opens what a tester needs without a proxy:

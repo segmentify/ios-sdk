@@ -23,6 +23,9 @@ enum Sdk {
     /// The coupon campaigns the event responses brought; claims go to the SDK.
     static let coupons = Coupons(claims: SdkCouponClaims())
 
+    /// The push flow the screens and the app delegate use: its events go to the SDK.
+    static let push = Push(events: SdkPushEvents.shared) { Sdk.shop.loadedProduct($0) != nil }
+
     /// The catalog's top categories. The SDK has no call that lists them.
     static let categories = ["Clothing", "Accessories", "Home"]
 
@@ -61,6 +64,7 @@ enum Sdk {
         shop.basket.clear()
         account.clear()
         coupons.clear()
+        push.clear()
         log.clear()
         requests.clear()
     }
@@ -453,5 +457,55 @@ final class SdkCouponClaims: CouponClaims {
     func copy(code: String) {
         log.sent("Copy coupon code")
         manager.copyCouponCode(code)
+    }
+}
+
+/// The push flow as SDK calls. None of them has a callback: the request log
+/// shows whether they arrived. The call log gets no token: it identifies the
+/// device.
+final class SdkPushEvents: PushEvents {
+    static let shared = SdkPushEvents()
+
+    private var manager: SegmentifyManager { SegmentifyManager.sharedManager() }
+    private var log: SdkLog { Sdk.log }
+    /// The payloads of the notices handed out, by the notice's id. A handful at most while the app runs.
+    private var payloads: [String: SegmentifyPushPayload] = [:]
+
+    /// What the push screen shows for a push, and the handle to report it with.
+    func notice(for userInfo: [AnyHashable: Any]) -> PushNotice {
+        let payload = SegmentifyPushPayload(userInfo: userInfo)
+        let id = UUID().uuidString
+        payloads[id] = payload
+        let buttons = payload.actions.enumerated().compactMap { index, action -> PushButton? in
+            let actionId = "action\(index)"
+            return action.title.isEmpty ? nil : PushButton(actionId: actionId, title: action.title, link: payload.buttonTargetUrl(for: actionId))
+        }
+        return PushNotice(id: id, title: payload.title, message: payload.message, link: payload.targetUrl, campaign: payload.instanceId, buttons: buttons)
+    }
+
+    func register(token: String) {
+        log.sent("Push subscription")
+        let subscription = NotificationModel()
+        subscription.type = NotificationType.PERMISSION_INFO
+        subscription.providerType = ProviderType.FIREBASE
+        subscription.deviceToken = token
+        manager.sendNotification(segmentifyObject: subscription)
+    }
+
+    func received(_ notice: PushNotice) {
+        log.sent("Notification view", detail: notice.campaign ?? "")
+        if let payload = payloads[notice.id] {
+            manager.handlePushReceived(payload)
+        }
+    }
+
+    func clicked(_ notice: PushNotice, actionId: String?) {
+        log.sent("Notification click", detail: [notice.campaign, actionId].compactMap { $0 }.joined(separator: " · "))
+        guard let payload = payloads[notice.id] else { return }
+        if let actionId = actionId {
+            manager.handlePushClicked(payload, actionIdentifier: actionId)
+        } else {
+            manager.handlePushClicked(payload)
+        }
     }
 }

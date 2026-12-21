@@ -14,9 +14,10 @@ struct AccountView: View {
             } else {
                 SignedOutSections(account: account)
             }
-            Section(footer: Text("Push arrives in the next steps.")) {
+            Section {
                 NavigationLink("Consent and subscriptions") { ConsentView() }
                 NavigationLink("Coupons") { CouponsView() }
+                NavigationLink("Push notifications") { PushView() }
                 NavigationLink("Event playground") { ContentView() }
             }
         }

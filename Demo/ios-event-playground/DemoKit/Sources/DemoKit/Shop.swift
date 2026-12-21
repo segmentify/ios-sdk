@@ -144,6 +144,13 @@ public final class Shop {
     private let orderNumber: () -> String
     /// Rows already reported as seen since their page last answered.
     private var seen = Set<ProductRow>()
+    /// Every product a recommendation row has brought: the only products the app can show.
+    private var loaded: [String: Product] = [:]
+
+    /// The product with `id`, if a row has brought it. The SDK has no call that looks a product up.
+    public func loadedProduct(_ id: String) -> Product? {
+        loaded[id]
+    }
 
     public init(events: ShopEvents, orderNumber: @escaping () -> String = { "VM-\(Int(Date().timeIntervalSince1970 * 1000))" }) {
         self.events = events
@@ -164,6 +171,7 @@ public final class Shop {
     private func fresh(_ onRows: @escaping ([ProductRow]) -> Void) -> ([ProductRow]) -> Void {
         { [weak self] rows in
             self?.seen.subtract(rows)
+            rows.forEach { row in row.products.forEach { self?.loaded[$0.id] = $0 } }
             onRows(rows)
         }
     }
