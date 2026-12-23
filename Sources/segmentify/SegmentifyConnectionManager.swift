@@ -98,20 +98,6 @@ class SegmentifyConnectionManager : NSObject, URLSessionDelegate  {
         old?.invalidateAndCancel()
     }
     
-    func request(urlString: String) {
-        guard let url = URL(string: urlString) else {
-            log("Invalid URL : \(urlString)")
-            return
-        }
-        var request = URLRequest(url: url)
-        SegmentifyUserAgent.apply(to: &request)
-        log("Request to : \(url)")
-        let dataTask = SegmentifyConnectionManager.urlSession.dataTask(with: request, completionHandler: SegmentifyRequestObservation.observing(request) { data, response, error in
-            self.log("Server responded. Error  : \(String(describing: error))")
-        })
-        dataTask.resume()
-    }
-    
     /// Sends `requestModel` to the event endpoint.
     ///
     /// Exactly one of `success` and `failure` is called, on the main queue:
