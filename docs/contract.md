@@ -25,6 +25,11 @@ Origin: <subdomain>
 - The body is a **JSON array** of events. Each event is one of the commons `Event` subclasses, chosen by its `name` field.
 - From release v26.17.0 an unknown or missing `name` is read as a CDP custom event instead of failing; a blank `name` is still rejected.
 - From release v26.17.0 the `User-Agent` header fills `device`, `os`, `osversion` and `userAgent` where the event does not carry them, and marks the request as a mobile one (never a bot). Events keep sending `device` and `os` (`ios` / `android`) as decided in SFY-28912.
+- How this SDK writes the parts of the `User-Agent` header (SFY-29264):
+  - The SDK version is sent without its leading `v` (`1.7.0`). `sdkVersion` in the event and registration bodies keeps it (`v1.7.0`).
+  - Spaces inside a version become `_` (`14 15` is sent as `14_15`). `;`, `(`, `)` and non-ASCII characters are removed from every part, and `/` from the versions and the app id.
+  - Longer values are cut: model at 50 characters, app id at 100, app version at 24 and OS version at 16. gandalf accepts a header of at most 256 characters (SFY-29265).
+  - A missing SDK or OS version is sent as `unknown`; a missing model, app id or app version is left out.
 
 ### 1.1 Fields every event can carry (`commons Event`)
 
