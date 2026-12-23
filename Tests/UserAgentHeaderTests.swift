@@ -72,12 +72,45 @@ final class UserAgentHeaderTests: XCTestCase {
         let header = SegmentifyUserAgent.make(
             sdkVersion: "1.5.0 beta", osVersion: "17.4 (21E219)", model: "iPhone;14,2 Ayşe", appId: "com.acme/shop app", appVersion: "2.3.1 (45)"
         )
-        XCTAssertEqual(header, "SegmentifySDK/1.5.0beta (ios; iOS 17.421E219; iPhone14,2 Aye) com.acmeshopapp/2.3.145")
+        XCTAssertEqual(header, "SegmentifySDK/1.5.0_beta (ios; iOS 17.4_21E219; iPhone14,2 Aye) com.acmeshopapp/2.3.1_45")
         XCTAssertTrue(header.unicodeScalars.allSatisfy { $0.isASCII })
     }
 
+    /// SFY-29264: "17 4" must not reach the backend as "174".
+    func testSpacesInVersionsBecomeUnderscores() {
+        XCTAssertEqual(
+            SegmentifyUserAgent.make(sdkVersion: "1.5.0 rc 1", osVersion: "17 4", model: "iPhone14,2", appId: "com.acme.shop", appVersion: "2.3 beta"),
+            "SegmentifySDK/1.5.0_rc_1 (ios; iOS 17_4; iPhone14,2) com.acme.shop/2.3_beta"
+        )
+    }
+
+    /// SFY-29264: gandalf refuses a header over 256 characters.
+    func testPartsAreCapped() {
+        let header = SegmentifyUserAgent.make(
+            sdkVersion: "1.5.0",
+            osVersion: "12345678901234567890",
+            model: String(repeating: "M", count: 60),
+            appId: String(repeating: "a", count: 120),
+            appVersion: String(repeating: "1", count: 30)
+        )
+        XCTAssertEqual(
+            header,
+            "SegmentifySDK/1.5.0 (ios; iOS 1234567890123456; \(String(repeating: "M", count: 50))) "
+                + "\(String(repeating: "a", count: 100))/\(String(repeating: "1", count: 24))"
+        )
+    }
+
+    /// SFY-29264: the `version` file holds `v1.7.0`; Android and React Native send the number only.
+    func testCurrentHasNoVersionPrefix() {
+        XCTAssertNotNil(
+            SegmentifyUserAgent.current.range(of: "^SegmentifySDK/\\d+\\.\\d+\\.\\d+ ", options: .regularExpression),
+            SegmentifyUserAgent.current
+        )
+    }
+
     func testCurrentDescribesThisSdkAndDevice() {
-        let pattern = "^SegmentifySDK/\(NSRegularExpression.escapedPattern(for: SDKVersion.value)) \\(ios; iOS [0-9.]+; [^;()]+\\)"
+        let version = SDKVersion.value.replacingOccurrences(of: "^[vV]", with: "", options: .regularExpression)
+        let pattern = "^SegmentifySDK/\(NSRegularExpression.escapedPattern(for: version)) \\(ios; iOS [0-9._]+; [^;()]+\\)"
         XCTAssertNotNil(SegmentifyUserAgent.current.range(of: pattern, options: .regularExpression), SegmentifyUserAgent.current)
     }
 
@@ -161,9 +194,36 @@ final class UserAgentHeaderTests: XCTestCase {
         #endif
     }
 
-    /// The event body's `deviceType` and the header's model are the same value
-    /// from the same code.
-    func testEventDeviceTypeIsTheHeaderModel() {
-        XCTAssertEqual(SegmentifyRegisterRequest().deviceType, SegmentifyUserAgent.hardwareModel())
+    /// A sent event's `deviceType` is the model its request's User-Agent names.
+    func testEventDeviceTypeIsTheHeaderModel() throws {
+        var sent: (deviceType: String?, userAgent: String?)?
+        MockURLProtocol.requestHandler = { [unowned self] request in
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("/get/key") {
+                return (SegmentifyTestSupport.httpResponse(for: request), try SegmentifyTestSupport.jsonData(["user-1", "session-1"]))
+            }
+            if SegmentifyTestSupport.eventName(of: request) == "SEARCH" {
+                self.lock.lock()
+                sent = (
+                    SegmentifyTestSupport.requestBody(of: request)?["deviceType"] as? String,
+                    request.value(forHTTPHeaderField: "User-Agent")
+                )
+                self.lock.unlock()
+            }
+            return (SegmentifyTestSupport.httpResponse(for: request), try SegmentifyTestSupport.emptyEventResponse())
+        }
+
+        var answered = false
+        let page = SearchPageModel()
+        page.query = "shoes"
+        SegmentifyManager.sharedManager().sendSearchPageView(segmentifyObject: page) { _ in answered = true }
+        waitUntil("the search callback") { answered }
+
+        lock.lock()
+        let search = sent
+        lock.unlock()
+        let deviceType = try XCTUnwrap(search?.deviceType)
+        let userAgent = try XCTUnwrap(search?.userAgent)
+        XCTAssertTrue(userAgent.hasSuffix("; \(deviceType))") || userAgent.contains("; \(deviceType)) "), userAgent)
     }
 }

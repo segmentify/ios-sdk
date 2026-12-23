@@ -13,10 +13,14 @@ import Foundation
 enum SegmentifyUserAgent {
     static let headerName = "User-Agent"
     private static let unknown = "unknown"
+    private static let maxModelLength = 50
+    private static let maxAppIdLength = 100
+    private static let maxAppVersionLength = 24
+    private static let maxOsVersionLength = 16
 
     /// The header for this app on this device. Built once.
     static let current: String = make(
-        sdkVersion: SDKVersion.value,
+        sdkVersion: SDKVersion.value.replacingOccurrences(of: "^[vV]", with: "", options: .regularExpression),
         osVersion: operatingSystemVersion(),
         model: hardwareModel(),
         appId: Bundle.main.bundleIdentifier,
@@ -24,15 +28,15 @@ enum SegmentifyUserAgent {
     )
 
     static func make(sdkVersion: String, osVersion: String, model: String?, appId: String?, appVersion: String?) -> String {
-        var device = "ios; iOS \(token(osVersion).nonEmpty ?? unknown)"
-        if let model = model.map(text), !model.isEmpty {
+        var device = "ios; iOS \(cap(version(osVersion), maxOsVersionLength).nonEmpty ?? unknown)"
+        if let model = model.map({ cap(text($0), maxModelLength) }), !model.isEmpty {
             device += "; \(model)"
         }
-        var header = "SegmentifySDK/\(token(sdkVersion).nonEmpty ?? unknown) (\(device))"
+        var header = "SegmentifySDK/\(version(sdkVersion).nonEmpty ?? unknown) (\(device))"
 
-        if let appId = appId.map(token), !appId.isEmpty {
+        if let appId = appId.map({ cap(token($0), maxAppIdLength) }), !appId.isEmpty {
             header += " \(appId)"
-            if let appVersion = appVersion.map(token), !appVersion.isEmpty {
+            if let appVersion = appVersion.map({ cap(version($0), maxAppVersionLength) }), !appVersion.isEmpty {
                 header += "/\(appVersion)"
             }
         }
@@ -51,9 +55,18 @@ enum SegmentifyUserAgent {
         return String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
     }
 
-    /// `text` without spaces and slashes, for the parts that are a single token.
+    /// `text` without spaces and slashes, for the app id, which is a single token.
     private static func token(_ value: String) -> String {
         text(value).filter { $0 != " " && $0 != "/" }
+    }
+
+    /// `text` as a single token for a version: no slashes, spaces become `_`.
+    private static func version(_ value: String) -> String {
+        text(value).replacingOccurrences(of: "/", with: "").replacingOccurrences(of: " +", with: "_", options: .regularExpression)
+    }
+
+    private static func cap(_ value: String, _ length: Int) -> String {
+        String(value.prefix(length)).trimmingCharacters(in: .whitespaces)
     }
 
     /// The operating system version, for example `17.4` or `17.4.1`.
