@@ -18,6 +18,7 @@ struct AccountView: View {
                 NavigationLink("Consent and subscriptions") { ConsentView() }
                 NavigationLink("Coupons") { CouponsView() }
                 NavigationLink("Push notifications") { PushView() }
+                NavigationLink("Engagement") { EngagementView() }
                 NavigationLink("Event playground") { ContentView() }
             }
         }

@@ -56,6 +56,10 @@ The call log shows the claim and its result only; neither the token nor the code
 
 Buttons on notifications are not set up in this app: it does not register the `segmentify_1` / `segmentify_2` categories and does not call `enablePushActions`.
 
+## Engagement and the event playground
+
+Both open from Account. Engagement is a placeholder: the SDK does not show engagement campaigns yet (SFY-28800), and the screen says so. The event playground is the earlier playground of this app: it runs single SDK events and shows what was sent.
+
 ## Developer drawer
 
 The "Developer" button opens what a tester needs without a proxy:
