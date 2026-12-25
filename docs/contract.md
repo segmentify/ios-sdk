@@ -59,6 +59,7 @@ Origin: <subdomain>
 | `dnp` | boolean | no | Default false. Do not personalise |
 | `externalId` | string | no | |
 | `sdkVersion` | string | no | Web SDK 2.x uses it to decide header parsing; send it |
+| `eventId` | string | no | UUID, made by the SDK for each event and the same on every retry of it. From release v26.19.0 a basket or checkout event whose id was already seen for this account in the last 24 hours is dropped, whatever its step; a value that is not a UUID is ignored |
 
 **Parsing rules** (commons `JsonParser`, used by `EventController`):
 

@@ -9,6 +9,11 @@ import Foundation
 /// Events that have to wait for a session cannot keep pointing at the shared,
 /// mutable request: the next event would overwrite them. A snapshot carries its
 /// own payload; only the session ids are filled in when it is finally sent.
+///
+/// Every event leaves the SDK as a snapshot, which gives it its `eventId`
+/// (SFY-30720). The backend drops a basket or checkout event whose id it has
+/// already seen, so every event needs a new one, while an event that waits or
+/// is sent again after a failed request has to keep its own.
 final class EventSnapshot: SegmentifyRequestProtocol {
     let path: String
     let port: String
@@ -27,6 +32,8 @@ final class EventSnapshot: SegmentifyRequestProtocol {
         dataCenterUrl = request.dataCenterUrl
         apiKey = request.apiKey
         body = request.toDictionary()
+        // Lower case, as the Android SDK sends it; `uuidString` is upper case.
+        body["eventId"] = UUID().uuidString.lowercased()
     }
 
     var eventName: String? {
