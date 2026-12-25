@@ -94,7 +94,7 @@ public class SegmentifyManager : NSObject {
         profileStore: SecureUserProfileStore(),
         dispatcher: { request, success, failure in
             SegmentifyConnectionManager.sharedInstance.request(
-                requestModel: request,
+                requestModel: EventSnapshot(of: request),
                 success: { _ in success() },
                 failure: { _ in failure() }
             )
@@ -503,11 +503,8 @@ public class SegmentifyManager : NSObject {
             success(response)
             self.deliverCouponCampaigns(of: response)
         }
-        if let snapshot = snapshot {
-            SegmentifyConnectionManager.sharedInstance.request(requestModel: snapshot, success: successThenCampaigns, failure: failure)
-        } else {
-            SegmentifyConnectionManager.sharedInstance.request(requestModel: eventRequest, success: successThenCampaigns, failure: failure)
-        }
+        let event = snapshot ?? EventSnapshot(of: eventRequest)
+        SegmentifyConnectionManager.sharedInstance.request(requestModel: event, success: successThenCampaigns, failure: failure)
     }
 
     /// Hands the coupon campaigns of an event response to `couponCampaignHandler`.
