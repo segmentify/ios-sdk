@@ -152,7 +152,7 @@ final class EventIdTests: XCTestCase {
 
     /// Searches leave through their own functions, with and without a session.
     func testEverySearchHasItsOwnId() {
-        func searchTwice() {
+        func sendBothSearches() {
             let page = SearchPageModel()
             page.query = "shoes"
             manager.sendSearchPageView(segmentifyObject: page) { _ in }
@@ -162,10 +162,10 @@ final class EventIdTests: XCTestCase {
         }
 
         manager.testingClearNetworkSession()
-        searchTwice()
+        sendBothSearches()
         let first = ids(received(2, "SEARCH"))
         manager.testingPrepareNetworkSession()
-        searchTwice()
+        sendBothSearches()
         let all = ids(received(4, "SEARCH"))
 
         XCTAssertEqual(Set(first).count, 2)
